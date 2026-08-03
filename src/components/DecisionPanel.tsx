@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
 import { ChevronRight, Store, Package, Truck, Laptop, DollarSign, TrendingUp, Users, CheckCircle2 } from 'lucide-react';
 import type { Player } from '../types/game';
 import BusinessModelSection from './decisions/BusinessModelSection';
@@ -151,7 +152,6 @@ export default function DecisionPanel({ player, round, onComplete, onUpdatePlaye
             __activeSection: nextSectionId,
           },
         },
-        score: player.score + Math.floor(Math.random() * 50) + 20,
       };
 
       onUpdatePlayer(updatedPlayer);
@@ -164,7 +164,28 @@ export default function DecisionPanel({ player, round, onComplete, onUpdatePlaye
     }
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
+    // Scores for this round aren't calculated here anymore — the round's
+    // competitive/group-relative stats (avg quality level, min/max
+    // corporate spend, etc.) are only meaningful once every player in the
+    // group has submitted, so RoundLeaderboard triggers the one true
+    // calculate-round call itself, once, after confirming everyone's done.
+    const groupId = localStorage.getItem('groupId');
+
+    try {
+      const { data } = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/scoring/my-result`, {
+        params: { userId: stableUserId, simulationId: stableSimulationId, groupId, roundNumber: round },
+      });
+
+      onUpdatePlayer({
+        ...player,
+        score: data.score,
+        lastRoundBreakdown: data,
+      });
+    } catch {
+      // Not calculated yet (normal — happens once the whole group finishes).
+    }
+
     onComplete();
   };
 

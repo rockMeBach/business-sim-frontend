@@ -8,6 +8,7 @@ import { ChevronRight } from "lucide-react";
 import RoundsStrip from "../components/RoundStrip";
 import { HelpCircle, Trophy } from "lucide-react";
 import CategorySummary from "../components/CategorySummary";
+import { useGameRound } from "../hooks/useGameRound";
 
 
 // ---------------- TYPES ----------------
@@ -37,13 +38,16 @@ type AnalysisData = {
   coreMultipliers?: Multiplier[];
   totalScore?: number;
   finalScore?: number;
-  competitors?: { name: string; score: number }[];
+  competitors?: { name: string; score: number; isYou?: boolean }[];
   market?: {
     marketShare: number;
     totalMarketSize: number;
     yourSales: number;
-    directDemand: number;
-    substituteDemand: number;
+    // Demand your market share won but your supplier couldn't fulfill this
+    // round (Excel "Supplier" sheet: reliability + lead-time stockouts).
+    // Optional: the mock /api/analysis endpoint (shown before the real
+    // scoring-engine fetch resolves) doesn't have this field at all.
+    wastedDemand?: number;
   };
 };
 
@@ -54,50 +58,163 @@ const SELECTION_KEY = "step2_selections";
 export default function AnalysisPage() {
   const navigate = useNavigate();
   const { categoryId, segment } = useParams<{ categoryId?: string; segment?: Segment }>();
+  const { currentRound, maxRounds } = useGameRound();
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [activeCategory, setActiveCategory] = useState<Category | null>(null);
-  const [activeSegment, setActiveSegment] = useState<Segment | null>(null);
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+  // True once the real scoring-engine data (market/competitors) has loaded
+  // for the CURRENT category+segment. Starts false on every new selection so
+  // the mock placeholder never gets mistaken for a real, scored result.
+  const [isRealMarketData, setIsRealMarketData] = useState(false);
+  // null = no manual pick yet, follow the default below. The round you're
+  // CURRENTLY deciding (currentRound) never has a computed result — only
+  // rounds that have finished do — so default to the last completed one
+  // instead of silently showing an always-empty currentRound.
+  const [roundOverride, setRoundOverride] = useState<number | null>(null);
+  const viewingRound = roundOverride ?? Math.max(1, currentRound - 1);
 
-  // ---------------- LOAD CATEGORIES ----------------
+  // Derived directly from the URL + loaded categories on every render —
+  // deliberately NOT separate useState synced via an effect. That indirect
+  // pattern (categoryId param -> effect -> setActiveCategory) meant
+  // activeCategory only updated after an async re-fetch resolved, leaving a
+  // window where the page kept showing the previous category/segment's data
+  // regardless of how the URL got there. Deriving synchronously removes
+  // that window entirely.
+  const activeCategory = categories.find((c) => c._id === categoryId) ?? null;
+  const activeSegment = segment && SEGMENTS.includes(segment) ? segment : null;
+
+  // ---------------- LOAD CATEGORIES (once) ----------------
   useEffect(() => {
+    let cancelled = false;
+
     const loadCategories = async () => {
       const res = await axios.get(
         `${import.meta.env.VITE_BACKEND_URL}/api/step-two/categories`
       );
+      if (cancelled) return;
       const all: Category[] = res.data || [];
       const raw = localStorage.getItem(SELECTION_KEY);
       const selections = raw ? JSON.parse(raw) : {};
-      const selected = all.filter((c) => selections[c._id]);
-      setCategories(selected);
-
-      if (categoryId) {
-        const found = selected.find((c) => c._id === categoryId);
-        if (found) setActiveCategory(found);
-      }
-      if (segment) setActiveSegment(segment);
+      setCategories(all.filter((c) => selections[c._id]));
     };
     loadCategories();
-  }, [categoryId, segment]);
+
+    return () => { cancelled = true; };
+  }, []);
+
+  // Deep-linking straight to a category (e.g. pasting a URL) should expand
+  // its segment list in the sidebar to match.
+  useEffect(() => {
+    if (categoryId) setExpandedCategory(categoryId);
+  }, [categoryId]);
 
   // ---------------- LOAD ANALYSIS ----------------
   useEffect(() => {
-    if (!activeCategory || !activeSegment) return;
+    // Category selected but no segment yet (e.g. just clicked a category
+    // header, which navigates to a segment-less URL) — clear any
+    // previously-loaded segment's data instead of leaving it on screen.
+    // Without this, clicking a different category appeared to do nothing:
+    // the sidebar highlighted the new category, but the content pane kept
+    // showing the last-viewed segment's numbers since this effect never
+    // even ran for a category-only URL.
+    if (!activeCategory || !activeSegment) {
+      setAnalysisData(null);
+      setIsRealMarketData(false);
+      return;
+    }
+    const category = activeCategory;
+    const segment = activeSegment;
+    // Guards against a stale response from a previous category/segment
+    // landing after a newer click's — without this, rapidly switching
+    // segments could let an older click's fetch overwrite fresher state.
+    let cancelled = false;
+    setAnalysisData(null);
+    setIsRealMarketData(false);
+
+    // The whole page is backed by the real scoring engine (utils/scoringEngine,
+    // PlayerRoundResult) once this round has been scored — coreScore/breakdown/
+    // multipliers/totalScore are real per-category, per-segment numbers now,
+    // not the old mock's tier-only (category-independent) placeholders. Falls
+    // back to the mock analysis data if the round hasn't been scored yet
+    // (my-result 404s).
+    const loadRealMarketData = async (base: AnalysisData) => {
+      const backend = import.meta.env.VITE_BACKEND_URL;
+      const userId = localStorage.getItem("userId");
+      const simulationId = localStorage.getItem("simulationId");
+      const groupId = localStorage.getItem("groupId");
+      if (!userId || !simulationId || !groupId) {
+        console.warn(
+          "Analysis: no userId/simulationId/groupId in localStorage — showing mock market/competitors data, not real scoring-engine results. Log in again from Setup."
+        );
+        return;
+      }
+
+      try {
+        const params = { userId, simulationId, groupId, roundNumber: viewingRound };
+        const [myResultRes, landscapeRes] = await Promise.all([
+          axios.get(`${backend}/api/scoring/my-result`, { params }),
+          axios.get(`${backend}/api/scoring/competitive-landscape`, {
+            params: { ...params, categoryId: category._id, segment }
+          })
+        ]);
+        if (cancelled) return;
+
+        const seg = myResultRes.data.perCategory?.find(
+          (c: any) => String(c.categoryId) === String(category._id)
+        )?.segments?.[segment];
+
+        if (seg) setIsRealMarketData(true);
+
+        setAnalysisData((prev) => ({
+          ...(prev ?? base),
+          market: seg
+            ? {
+                marketShare: seg.marketShare * 100,
+                totalMarketSize: seg.totalMarketSize,
+                yourSales: seg.actualSold,
+                wastedDemand: seg.wastedDemand
+              }
+            : undefined,
+          // Shaped server-side to match this page's existing Breakdown/
+          // Multiplier types exactly, so no field-mapping is needed here.
+          coreScore: seg ? seg.coreScore : base.coreScore,
+          breakdown: seg?.breakdown?.length ? seg.breakdown : base.breakdown,
+          multiplierOnCoreScore: seg ? seg.finalMultiplier : base.multiplierOnCoreScore,
+          multipliers: seg?.multipliers?.length ? seg.multipliers : base.multipliers,
+          totalScore: seg ? seg.localScore : base.totalScore,
+          competitors: landscapeRes.data.competitors?.length ? landscapeRes.data.competitors : base.competitors
+        }));
+      } catch (err) {
+        // Round not scored yet, or engine unreachable — keep mock data as fallback,
+        // but log it: silently showing mock numbers (e.g. a fake 0 wastedDemand,
+        // since the mock schema never had that field) is misleading otherwise.
+        if (!cancelled) {
+          console.warn(
+            "Analysis: real scoring-engine fetch failed, showing mock market/competitors data instead.",
+            (err as any)?.response?.status, (err as any)?.response?.data ?? err
+          );
+        }
+      }
+    };
 
     const loadAnalysis = async () => {
       try {
         const res = await axios.get(
-          `${import.meta.env.VITE_BACKEND_URL}/api/analysis/${activeCategory.name}/${activeSegment}`
+          `${import.meta.env.VITE_BACKEND_URL}/api/analysis/${category.name}/${segment}`
         );
-        setAnalysisData(res.data.analysis || res.data);
+        if (cancelled) return;
+        const base: AnalysisData = res.data.analysis || res.data;
+        setAnalysisData(base);
+        await loadRealMarketData(base);
       } catch (error) {
-        console.error("Failed to load analysis:", error);
+        if (!cancelled) console.error("Failed to load analysis:", error);
       }
     };
     loadAnalysis();
-  }, [activeCategory, activeSegment]);
+
+    return () => { cancelled = true; };
+  }, [activeCategory?._id, activeSegment, viewingRound]);
 
   return (
     <div className="min-h-screen bg-slate-50 ">
@@ -107,17 +224,30 @@ export default function AnalysisPage() {
         <div className="mt-4 bg-white border border-slate-200 rounded-lg shadow-sm px-4 py-4">
           <div className="flex flex-col md:flex-row items-start justify-between gap-4 md:gap-6">
             <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold text-slate-900">Round 1 of 8</h2>
+              <h2 className="text-xl font-bold text-slate-900">Round {currentRound} of {maxRounds}</h2>
               <p className="text-sm text-slate-600 mt-1 line-clamp-2">
                 Foundation: Fruits, dairy, cooking staples, snacks, beverages
               </p>
 
               <div className="mt-3 overflow-x-auto">
-                <RoundsStrip currentRound={1} maxRounds={8} />
+                <RoundsStrip currentRound={currentRound} maxRounds={maxRounds} />
               </div>
             </div>
 
             <div className="flex items-center gap-4 flex-wrap">
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                Viewing analysis for:
+                <select
+                  value={viewingRound}
+                  onChange={(e) => setRoundOverride(Number(e.target.value))}
+                  className="border border-slate-300 rounded-md px-2 py-1.5 text-sm font-medium text-slate-900 bg-white"
+                >
+                  {Array.from({ length: currentRound }, (_, i) => i + 1).map((r) => (
+                    <option key={r} value={r}>Round {r}{r === currentRound ? " (in progress)" : ""}</option>
+                  ))}
+                </select>
+              </label>
+
               <button
                 onClick={() => {}}
                 className="flex items-center gap-2 px-3 md:px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium rounded-md transition text-sm md:text-base"
@@ -154,8 +284,6 @@ export default function AnalysisPage() {
                     {/* CATEGORY ROW */}
                     <button
                       onClick={() => {
-                        setActiveCategory(cat);
-                        setActiveSegment(null);
                         setExpandedCategory(isExpanded ? null : cat._id);
                         navigate(`/analysis/category/${cat._id}`);
                       }}
@@ -183,8 +311,6 @@ export default function AnalysisPage() {
                             <button
                               key={seg}
                               onClick={() => {
-                                setActiveCategory(cat);
-                                setActiveSegment(seg);
                                 navigate(`/analysis/category/${cat._id}/${seg}`);
                               }}
                               className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left text-sm transition-all ${
@@ -216,7 +342,6 @@ export default function AnalysisPage() {
               <CategorySummary
                 category={activeCategory}
                 onSegmentClick={(seg: Segment) => {
-                  setActiveSegment(seg);
                   navigate(`/analysis/category/${activeCategory._id}/${seg}`);
                 }}
               />
@@ -227,6 +352,12 @@ export default function AnalysisPage() {
 
           {analysisData && (
             <>
+              {!isRealMarketData && (
+                <div className="bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-600">
+                  Showing estimated preview data — this round hasn't been scored yet, so nothing on this page below is your real result yet.
+                </div>
+              )}
+
               {/* KPI ROW */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
                 <Card label="Core Score" value={analysisData.coreScore.toFixed(1)} color="blue" />
@@ -322,7 +453,7 @@ export default function AnalysisPage() {
         {analysisData.competitors?.map((c, i) => {
           const max = Math.max(...analysisData.competitors!.map(x => x.score));
           const pct = (c.score / max) * 100;
-          const isYou = c.name.toLowerCase().includes("you");
+          const isYou = c.isYou ?? c.name.toLowerCase().includes("you");
 
           return (
             <div key={i}>
@@ -396,8 +527,8 @@ export default function AnalysisPage() {
               <span className="font-semibold text-blue-600 whitespace-nowrap ml-2">{analysisData.market.yourSales.toLocaleString('en-IN')}</span>
             </div>
             <div className="flex justify-between py-2">
-              <span>Direct demand</span>
-              <span className="font-semibold whitespace-nowrap ml-2">{analysisData.market.directDemand.toLocaleString('en-IN')}</span>
+              <span>Wasted demand (stockouts)</span>
+              <span className="font-semibold text-red-600 whitespace-nowrap ml-2">{(analysisData.market.wastedDemand ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
             </div>
           </div>
         </>

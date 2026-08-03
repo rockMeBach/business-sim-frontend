@@ -67,12 +67,30 @@ export default function GameBoard({
     }
   };
 
+  const handleStartNewGame = () => {
+    localStorage.removeItem('activePlayerIndex');
+    localStorage.removeItem('selectedSupplierId');
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith('decision-completion:') || key.startsWith('decision-active-section:'))
+      .forEach((key) => localStorage.removeItem(key));
+
+    onUpdateGame({
+      currentRound: 1,
+      maxRounds: 8,
+      players: [],
+      started: false,
+      finished: false,
+    });
+    onFinish();
+  };
+
   if (showLeaderboard) {
     return (
       <Leaderboard
         players={gameState.players}
         currentRound={gameState.currentRound}
         onNextRound={handleNextRound}
+        onStartNewGame={handleStartNewGame}
         isGameOver={gameState.currentRound === gameState.maxRounds}
       />
     );

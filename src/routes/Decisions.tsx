@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { HelpCircle, Trophy } from 'lucide-react';
 import type { GameState } from '../types/game';
 import TopNav from '../components/TopNav';
 import RoundsStrip from '../components/RoundStrip';
 import DecisionPanel from '../components/DecisionPanel';
+import RoundLeaderboard from '../components/RoundLeaderboard';
 
 interface DecisionsProps {
   gameState: GameState;
@@ -10,18 +13,79 @@ interface DecisionsProps {
 }
 
 export default function Decisions({ gameState, onUpdateGame }: DecisionsProps) {
-  const storedIndex = Number(localStorage.getItem('activePlayerIndex') ?? '0');
-  const activePlayerIndex =
-    Number.isFinite(storedIndex) && storedIndex >= 0 && storedIndex < gameState.players.length
-      ? storedIndex
-      : 0;
+  const navigate = useNavigate();
+  const [activePlayerIndex, setActivePlayerIndex] = useState(() => {
+    const stored = Number(localStorage.getItem('activePlayerIndex') ?? '0');
+    return Number.isFinite(stored) && stored >= 0 && stored < gameState.players.length ? stored : 0;
+  });
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem('activePlayerIndex', String(activePlayerIndex));
+  }, [activePlayerIndex]);
+
   const currentPlayer = gameState.players[activePlayerIndex];
+
+  const handleNextPlayer = () => {
+    if (activePlayerIndex < gameState.players.length - 1) {
+      setActivePlayerIndex(activePlayerIndex + 1);
+    } else {
+      setShowLeaderboard(true);
+    }
+  };
+
+  const handleNextRound = () => {
+    if (gameState.currentRound < gameState.maxRounds) {
+      onUpdateGame({
+        ...gameState,
+        currentRound: gameState.currentRound + 1,
+      });
+      setActivePlayerIndex(0);
+      setShowLeaderboard(false);
+    } else {
+      onUpdateGame({
+        ...gameState,
+        finished: true,
+      });
+    }
+  };
+
+  const handleStartNewGame = () => {
+    localStorage.removeItem('activePlayerIndex');
+    localStorage.removeItem('selectedSupplierId');
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith('decision-completion:') || key.startsWith('decision-active-section:'))
+      .forEach((key) => localStorage.removeItem(key));
+
+    onUpdateGame({
+      currentRound: 1,
+      maxRounds: 8,
+      players: [],
+      started: false,
+      finished: false,
+    });
+
+    navigate('/setup', { replace: true });
+  };
 
   if (!currentPlayer) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="text-slate-600 font-medium">No player found. Please complete setup first.</div>
       </div>
+    );
+  }
+
+  if (showLeaderboard) {
+    return (
+      <RoundLeaderboard
+        simulationId={localStorage.getItem('simulationId') || ''}
+        groupId={localStorage.getItem('groupId') || ''}
+        roundNumber={gameState.currentRound}
+        maxRounds={gameState.maxRounds}
+        onNextRound={handleNextRound}
+        onStartNewGame={handleStartNewGame}
+      />
     );
   }
 
@@ -62,7 +126,7 @@ export default function Decisions({ gameState, onUpdateGame }: DecisionsProps) {
         <DecisionPanel
           player={currentPlayer}
           round={gameState.currentRound}
-          onComplete={() => {}}
+          onComplete={handleNextPlayer}
           onUpdatePlayer={(updatedPlayer) => {
             const updatedPlayers = [...gameState.players];
             updatedPlayers[activePlayerIndex] = updatedPlayer;

@@ -33,6 +33,8 @@ export default function IncomeTab() {
   }, []);
 
   if (loading) return <div className="p-6">Loading...</div>;
+  if (!data || !data.cards || !data.incomeStatement)
+    return <div className="p-6">No Data Found</div>;
 
   return (
     <>
@@ -90,7 +92,7 @@ export default function IncomeTab() {
 
         <ResponsiveContainer width="100%" height={220}>
           <LineChart
-            data={data.trendData}
+            data={data.trendData || []}
             margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />

@@ -8,6 +8,7 @@ import Decisions from './routes/Decisions';
 import Analysis from './routes/Analysis';
 import Communication from './routes/Communication';
 import Results from './routes/Results';
+import ErrorBoundary from './components/ErrorBoundary';
 import { useState, useEffect } from 'react';
 
 function App() {
@@ -43,54 +44,56 @@ function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<WelcomeScreen />} />
-        
-        <Route 
-          path="/setup" 
-          element={
-            gameState.started ? (
-              <Navigate to="/decisions" replace />
-            ) : (
-              <PlayerSetup
-                onComplete={(players) => {
-                  setGameState(prev => ({
-                    ...prev,
-                    players,
-                    started: true,
-                  }));
-                }}
-              />
-            )
-          } 
-        />
-        
-        <Route 
-          path="/game" 
-          element={<Navigate to="/decisions" replace />} 
-        />
-        
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/business-plan" element={<BusinessPlan />} />
-        <Route
-          path="/decisions"
-          element={
-            gameState.started ? (
-              <Decisions gameState={gameState} onUpdateGame={setGameState} />
-            ) : (
-              <Navigate to="/setup" replace />
-            )
-          }
-        />
-        <Route path="/analysis" element={<Analysis />} />
-        <Route path="/analysis/category/:categoryId/:segment" element={<Analysis />} />
-        <Route path="/analysis/category/:categoryId" element={<Analysis />} />
-        <Route path="/analysis/:segment" element={<Analysis />} />
-        <Route path="/communication" element={<Communication />} />
-        <Route path="/results" element={<Results />} />
+      <ErrorBoundary>
+        <Routes>
+          <Route path="/" element={<WelcomeScreen />} />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route
+            path="/setup"
+            element={
+              gameState.started ? (
+                <Navigate to="/decisions" replace />
+              ) : (
+                <PlayerSetup
+                  onComplete={(players) => {
+                    setGameState(prev => ({
+                      ...prev,
+                      players,
+                      started: true,
+                    }));
+                  }}
+                />
+              )
+            }
+          />
+
+          <Route
+            path="/game"
+            element={<Navigate to="/decisions" replace />}
+          />
+
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/business-plan" element={<BusinessPlan />} />
+          <Route
+            path="/decisions"
+            element={
+              gameState.started ? (
+                <Decisions gameState={gameState} onUpdateGame={setGameState} />
+              ) : (
+                <Navigate to="/setup" replace />
+              )
+            }
+          />
+          <Route path="/analysis" element={<Analysis />} />
+          <Route path="/analysis/category/:categoryId/:segment" element={<Analysis />} />
+          <Route path="/analysis/category/:categoryId" element={<Analysis />} />
+          <Route path="/analysis/:segment" element={<Analysis />} />
+          <Route path="/communication" element={<Communication />} />
+          <Route path="/results" element={<Results />} />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

@@ -111,15 +111,15 @@ export default function SourcingSection({ round, onComplete }: any) {
           />
           <DetailRow
             label="Bonus rewarded after turnover"
-            value={`₹${s.bonusAfterTurnover} Cr`}
+            value={`₹${(Number(s.bonusThreshold) / 100000).toLocaleString()} L`}
           />
           <DetailRow
             label="Reliability"
-            value={<StarMeter score={s.reliabilityRating} />}
+            value={<StarMeter score={s.reliability} />}
           />
           <DetailRow
             label="Sustainability"
-            value={<StarMeter score={s.sustainabilityRating} />}
+            value={<StarMeter score={s.sustainability} />}
           />
         </div>
       </div>

@@ -298,6 +298,10 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
           <ImpactCard title="Delivery Fleet Impact" icon="🚚" data={impact.deliveryFleet} />
         )}
 
+        {ownFleet && impact?.bikeRiderOptimization && impact.bikeRiderOptimization.band !== "n/a" && (
+          <BikeRiderCard data={impact.bikeRiderOptimization} />
+        )}
+
         {thirdParty && impact?.thirdPartyDelivery && (
           <div className="rounded-2xl border bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm">
             <div className="flex items-center gap-3 mb-4">
@@ -368,6 +372,55 @@ function ImpactCard({ title, data, icon }: any) {
         {Object.entries(data.kpis).map(([k, v]: any) => (
           <KpiPill key={k} label={k} value={v} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+function BikeRiderCard({ data }: any) {
+  const pct = Math.round((data.multiplier - 1) * 100);
+  const isPositive = data.multiplier >= 1;
+  const bandLabel =
+    data.band === "optimal"
+      ? "Optimal ratio"
+      : data.band === "underutilized"
+      ? "Too many bikes (idle)"
+      : "Too few bikes (riders waiting)";
+
+  return (
+    <div className="rounded-2xl border bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm">
+      <div className="flex items-center gap-3 mb-4">
+        <div className="h-10 w-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl">
+          ⚖️
+        </div>
+        <h4 className="font-semibold">Bike-Rider Efficiency (Auto)</h4>
+      </div>
+
+      <div className="space-y-2 text-sm text-slate-700">
+        <p>
+          <strong>Riders : Bikes ratio:</strong> {data.ratio} : 1
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              data.band === "optimal"
+                ? "bg-green-100 text-green-700"
+                : "bg-amber-100 text-amber-700"
+            }`}
+          >
+            {bandLabel}
+          </span>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              isPositive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+            }`}
+          >
+            {isPositive ? "+" : ""}{pct}% Efficiency
+          </span>
+        </div>
+        <p className="text-xs text-purple-700 bg-purple-50 p-2 rounded">
+          ℹ️ A bike serves ~3 riders across 8-hour shifts. Keep riders per bike between 2.5 and 3.5 for the best efficiency multiplier.
+        </p>
       </div>
     </div>
   );

@@ -10,10 +10,11 @@ interface LeaderboardProps {
   players: Player[];
   currentRound: number;
   onNextRound: () => void;
+  onStartNewGame: () => void;
   isGameOver: boolean;
 }
 
-export default function Leaderboard({ players, currentRound, onNextRound, isGameOver }: LeaderboardProps) {
+export default function Leaderboard({ players, currentRound, onNextRound, onStartNewGame, isGameOver }: LeaderboardProps) {
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
   const [activeTab, setActiveTab] = useState<'leaderboard' | 'analysis' | 'financials' | 'performance'>('leaderboard');
   const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
@@ -203,7 +204,7 @@ export default function Leaderboard({ players, currentRound, onNextRound, isGame
               </p>
             </div>
             <button
-              onClick={() => window.location.reload()}
+              onClick={onStartNewGame}
               className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 md:px-8 py-2 md:py-3 rounded-xl transition-all text-sm md:text-base"
             >
               Start New Game

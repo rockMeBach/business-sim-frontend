@@ -1,9 +1,24 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
+import axios from "axios";
 import { Users, Award, DollarSign, } from "lucide-react";
-import { getHRData, saveHRConfig } from "../../api/hrApi";
+import { getHRData } from "../../api/hrApi";
 import EmployeeCard from "../EmployeeCard";
 import Slider from "../Slider";
+
+// Maps each named leadership employee (Employee.role, e.g. "CEO") onto the
+// headcount bucket PlayerStepNine/OperationsStaffingConfig expect. Employee
+// roles are C-suite titles, not the storeManager/pickersPackers-style role
+// buckets used elsewhere in Step 9 — this is a deliberate, approximate
+// mapping, not a literal one.
+const ROLE_TO_CORPORATE_TEAM_KEY: Record<string, string> = {
+  CEO: "founders",
+  COO: "operationsTeam",
+  CTO: "techTeam",
+  CMO: "marketingTeam",
+  "Head Supply": "supplyChainTeam",
+  "Head Category": "categoryTeam",
+};
 
 interface OperationsSectionProps {
   round: number;
@@ -69,14 +84,29 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
   const submitHR = async () => {
     try {
       setSaving(true);
-      const res = await saveHRConfig({
-        userId: localStorage.getItem("userId"),
-        simulationId: localStorage.getItem("simulationId"),
-        roundNumber: round,
-        selectedEmployees,
-        trainingBudgetPerEmployee: training,
-        bonusPerEmployee: bonus
-      });
+
+      const corporateTeam: Record<string, number> = {};
+      const addHeadcount = (role: string) => {
+        const key = ROLE_TO_CORPORATE_TEAM_KEY[role];
+        if (!key) return;
+        corporateTeam[key] = (corporateTeam[key] || 0) + 1;
+      };
+      topManagement.forEach(emp => addHeadcount(emp.role));
+      employees
+        .filter(emp => selectedEmployees.includes(emp._id))
+        .forEach(emp => addHeadcount(emp.role));
+
+      const res = await axios.post(
+        `${import.meta.env.VITE_BACKEND_URL}/api/step-nine/save`,
+        {
+          userId: localStorage.getItem("userId"),
+          simulationId: localStorage.getItem("simulationId"),
+          roundNumber: round,
+          corporateTeam,
+          educationBudgetPerRider: training,
+          riderBonusBudget: bonus,
+        }
+      );
 
       onComplete({
         operations: {
@@ -88,7 +118,7 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
           totalTrainingCost,
           totalBonusCost,
           totalHRCost,
-          summary: res?.data?.summary,
+          totalMonthlyCost: res?.data?.data?.totalMonthlyCost,
         },
       });
     } catch (error) {

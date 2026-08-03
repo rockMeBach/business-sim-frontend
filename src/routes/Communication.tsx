@@ -5,6 +5,7 @@ import axios from "axios";
 import TopNav from "../components/TopNav";
 import RoundsStrip from "../components/RoundStrip";
 import { Newspaper, Clock, X, HelpCircle, Trophy } from "lucide-react";
+import { useGameRound } from "../hooks/useGameRound";
 
 const API = `${import.meta.env.VITE_BACKEND_URL}/api/news`;
 
@@ -26,6 +27,7 @@ export default function Communication() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [popupArticles, setPopupArticles] = useState<Article[]>([]);
   const [openPopup, setOpenPopup] = useState(false);
+  const { currentRound, maxRounds } = useGameRound();
 
   useEffect(() => { fetchAll(); }, []);
 
@@ -52,13 +54,13 @@ export default function Communication() {
         <div className="mt-4 bg-white border border-slate-200 rounded-lg shadow-sm px-4 py-4">
           <div className="flex items-start justify-between gap-6">
             <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold text-slate-900">Round 1 of 8</h2>
+              <h2 className="text-xl font-bold text-slate-900">Round {currentRound} of {maxRounds}</h2>
               <p className="text-sm text-slate-600 mt-1">
                 Foundation: Fruits, dairy, cooking staples, snacks, beverages
               </p>
 
               <div className="mt-3">
-                <RoundsStrip currentRound={1} maxRounds={8} />
+                <RoundsStrip currentRound={currentRound} maxRounds={maxRounds} />
               </div>
             </div>
 

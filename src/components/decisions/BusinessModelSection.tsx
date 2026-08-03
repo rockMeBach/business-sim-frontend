@@ -11,7 +11,7 @@ interface BusinessModelSectionProps {
 type BusinessModel = { _id: string; name: string; description?: string; example?: string };
 type MarketPosition = { _id: string; name: string; description?: string; focus?: string };
 
-export default function BusinessModelSection({ onComplete }: BusinessModelSectionProps) {
+export default function BusinessModelSection({ round, onComplete }: BusinessModelSectionProps) {
   const [deliveryModel, setDeliveryModel] = usePersistentState('step1_deliveryModel', '');
   const [positioning, setPositioning] = usePersistentState<string[]>('step1_positioning', []);
   const [businessModels, setBusinessModels] = useState<BusinessModel[]>([]);
@@ -63,6 +63,7 @@ export default function BusinessModelSection({ onComplete }: BusinessModelSectio
         {
           userId,
           simulationId,
+          roundNumber: round,
           businessModelId: deliveryModel,
           marketPositionIds: positioning,
         },
@@ -97,6 +98,40 @@ export default function BusinessModelSection({ onComplete }: BusinessModelSectio
       )}
 
       <div className="space-y-6">
+        <div>
+          <label className="block text-sm font-semibold text-slate-900 mb-3">
+            Business Model (Select one)
+          </label>
+          <div className="grid gap-3">
+            {businessModels.map((bm) => (
+              <label
+                key={bm._id}
+                className={`flex items-start gap-3 p-4 border-2 rounded-xl cursor-pointer transition-all ${
+                  deliveryModel === bm._id
+                    ? 'border-blue-600 bg-blue-50'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="deliveryModel"
+                  value={bm._id}
+                  checked={deliveryModel === bm._id}
+                  onChange={() => setDeliveryModel(bm._id)}
+                  className="mt-1"
+                />
+                <div>
+                  <div className="font-semibold text-slate-900">{bm.name}</div>
+                  <div className="text-sm text-slate-600">{bm.description}</div>
+                  {bm.example && (
+                    <div className="text-xs text-slate-500 mt-1">Example: {bm.example}</div>
+                  )}
+                </div>
+              </label>
+            ))}
+          </div>
+        </div>
+
         <div>
           <label className="block text-sm font-semibold text-slate-900 mb-3">
             Market Positioning (Select one or more)

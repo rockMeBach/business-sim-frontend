@@ -4,6 +4,52 @@ export interface Player {
   company: string;
   score: number;
   decisions: Record<number, RoundDecisions>;
+  lastRoundBreakdown?: PlayerRoundResult;
+}
+
+export interface SegmentResult {
+  marketShare: number;
+  expectedSale: number;
+  expectedRevenue: number;
+  cogs: number;
+  grossProfit: number;
+  finalMultiplier: number;
+  localScore: number;
+  qualifies: boolean;
+}
+
+export interface CategoryResult {
+  categoryId: string;
+  categoryName: string;
+  segments: {
+    premium: SegmentResult;
+    standard: SegmentResult;
+    basic: SegmentResult;
+    discount: SegmentResult;
+  };
+}
+
+// Mirrors backend models/PlayerRoundResult.js
+export interface PlayerRoundResult {
+  userId: string;
+  simulationId: string;
+  groupId: string;
+  roundNumber: number;
+  perCategory: CategoryResult[];
+  totalRevenue: number;
+  totalCogs: number;
+  totalGrossProfit: number;
+  turnoverBonus: number;
+  totalOperatingProfit: number;
+  costBreakdown: {
+    riderCost: number;
+    fleetCost: number;
+    techCost: number;
+    marketingCost: number;
+    hrCost: number;
+  };
+  score: number;
+  rank: number;
 }
 
 export interface RoundDecisions {

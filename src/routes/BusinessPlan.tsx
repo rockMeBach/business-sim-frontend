@@ -9,6 +9,7 @@ import {
   Save,
 } from "lucide-react";
 import axios from "axios";
+import { useGameRound } from "../hooks/useGameRound";
 
 const API = `${import.meta.env.VITE_BACKEND_URL}/api/business-plan`;
 
@@ -259,6 +260,7 @@ function NoteArea({
 
 export default function BusinessPlan() {
   const [activeTab, setActiveTab] = useState<SubTab>("Competitive");
+  const { currentRound, maxRounds } = useGameRound();
 
   // API Data States
   const [competitiveOptions, setCompetitiveOptions] = useState<CompetitiveOption[]>([]);
@@ -725,12 +727,12 @@ export default function BusinessPlan() {
         <div className="mt-4 bg-white border border-slate-200 rounded-lg shadow-sm px-4 py-4">
           <div className="max-w-7xl mx-auto flex items-start justify-between gap-6">
             <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold text-slate-900">Round 1 of 8</h2>
+              <h2 className="text-xl font-bold text-slate-900">Round {currentRound} of {maxRounds}</h2>
               <p className="text-sm text-slate-600 mt-1">
                 Foundation: Fruits, dairy, cooking staples, snacks, beverages
               </p>
               <div className="mt-3">
-                <RoundsStrip currentRound={1} maxRounds={8} />
+                <RoundsStrip currentRound={currentRound} maxRounds={maxRounds} />
               </div>
             </div>
             <div className="flex items-center gap-4">

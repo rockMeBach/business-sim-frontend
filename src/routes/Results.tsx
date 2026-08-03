@@ -8,6 +8,7 @@ import CashFlowTab from "../components/results/CashFlowTab";
 import InventoryTab from "../components/results/InventoryTab";
 import StaffTab from "../components/results/StaffTab";
 import ScoresTargetsTab from "../components/results/ScoresTargetsTab";
+import { useGameRound } from "../hooks/useGameRound";
 
 type TabKey = "inc" | "bal" | "cf" | "inv" | "stf" | "sco";
 
@@ -22,6 +23,7 @@ const tabs: { key: TabKey; label: string }[] = [
 
 export default function ResultsPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("inc");
+  const { currentRound, maxRounds } = useGameRound();
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -31,13 +33,13 @@ export default function ResultsPage() {
         <div className="mt-4 bg-white border border-slate-200 rounded-lg shadow-sm px-4 py-4">
           <div className="flex flex-col md:flex-row items-start justify-between gap-4 md:gap-6">
             <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold text-slate-900">Round 1 of 8</h2>
+              <h2 className="text-xl font-bold text-slate-900">Round {currentRound} of {maxRounds}</h2>
               <p className="text-sm text-slate-600 mt-1 line-clamp-2">
                 Foundation: Fruits, dairy, cooking staples, snacks, beverages
               </p>
 
               <div className="mt-3 overflow-x-auto">
-                <RoundsStrip currentRound={1} maxRounds={8} />
+                <RoundsStrip currentRound={currentRound} maxRounds={maxRounds} />
               </div>
             </div>
 
