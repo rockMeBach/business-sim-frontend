@@ -106,9 +106,11 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
     return <div>Loading Technology Setup...</div>;
   }
 
-  /* 🔥 FIXED TOTAL COST */
+  /* Item costs are raw rupees; websiteBudget is entered in Lakhs, so it's
+     converted to rupees before being added to the raw-rupee item total —
+     otherwise the sum mixes units and the "L" label becomes meaningless. */
   const totalCostWithWebsite =
-    (result?.totalTechnologyCost || 0) + (Number(websiteBudget) || 0);
+    (result?.totalTechnologyCost || 0) + (Number(websiteBudget) || 0) * 100000;
 
   const extraKpi = { label: "Website Budget", value: `+₹${websiteBudget} L` };
 
@@ -223,7 +225,7 @@ function TechOption({ label, checked, required, cost, impact, onToggle }: any) {
         <input type="checkbox" checked={checked} disabled={required} onChange={onToggle} />
         <div>
           <div className="font-semibold">{label}</div>
-          {cost && <div className="text-xs text-slate-600">Cost: ₹{cost} L</div>}
+          {cost && <div className="text-xs text-slate-600">Cost: ₹{Number(cost).toLocaleString()}</div>}
           {impact && (
             <ul className="mt-1 text-xs text-green-700 list-disc ml-4">
               {impact.map((i: string) => (
@@ -247,7 +249,7 @@ function ImpactCard({ title, icon, cost, kpis }: any) {
         <h4 className="font-semibold">{title}</h4>
       </div>
 
-      <div className="text-3xl font-bold mb-4">₹{cost.toFixed(2)} L</div>
+      <div className="text-3xl font-bold mb-4">₹{Math.round(cost).toLocaleString()}</div>
 
       <div className="grid grid-cols-2 gap-2">
         {kpis.map((k: any) => (

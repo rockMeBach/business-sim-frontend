@@ -240,7 +240,6 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
             value={training}
             max={50000}
             onChange={setTraining}
-            icon="📚"
           />
 
           <Slider
@@ -248,7 +247,6 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
             value={bonus}
             max={100000}
             onChange={setBonus}
-            icon="🎁"
           />
         </div>
       </div>

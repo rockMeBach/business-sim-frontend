@@ -8,13 +8,10 @@ interface BusinessModelSectionProps {
   onComplete: (data: any) => void;
 }
 
-type BusinessModel = { _id: string; name: string; description?: string; example?: string };
 type MarketPosition = { _id: string; name: string; description?: string; focus?: string };
 
 export default function BusinessModelSection({ round, onComplete }: BusinessModelSectionProps) {
-  const [deliveryModel, setDeliveryModel] = usePersistentState('step1_deliveryModel', '');
   const [positioning, setPositioning] = usePersistentState<string[]>('step1_positioning', []);
-  const [businessModels, setBusinessModels] = useState<BusinessModel[]>([]);
   const [marketPositions, setMarketPositions] = useState<MarketPosition[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +22,6 @@ export default function BusinessModelSection({ round, onComplete }: BusinessMode
         setLoading(true);
         setError(null);
         const { data } = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/step-one/options`);
-        setBusinessModels(data?.businessModels ?? []);
         setMarketPositions(data?.marketPositions ?? []);
       } catch (err) {
         console.error(err);
@@ -44,9 +40,9 @@ export default function BusinessModelSection({ round, onComplete }: BusinessMode
     setPositioning(newPositioning);
   };
 
-    const handleSubmit = async () => {
-    if (!deliveryModel || positioning.length === 0) {
-      setError('Please select both Business Model and at least one Market Position');
+  const handleSubmit = async () => {
+    if (positioning.length === 0) {
+      setError('Please select at least one Market Position');
       return;
     }
 
@@ -64,7 +60,6 @@ export default function BusinessModelSection({ round, onComplete }: BusinessMode
           userId,
           simulationId,
           roundNumber: round,
-          businessModelId: deliveryModel,
           marketPositionIds: positioning,
         },
         {
@@ -75,7 +70,6 @@ export default function BusinessModelSection({ round, onComplete }: BusinessMode
       );
 
       onComplete({
-        businessModel: deliveryModel,
         marketPositioning: positioning,
       });
     } catch (err: any) {
@@ -85,11 +79,11 @@ export default function BusinessModelSection({ round, onComplete }: BusinessMode
     }
   };
 
-  if (loading && businessModels.length === 0) return <div>Loading options...</div>;
+  if (loading && marketPositions.length === 0) return <div>Loading options...</div>;
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-slate-900 mb-6">Business Model & Positioning</h2>
+      <h2 className="text-2xl font-bold text-slate-900 mb-6">Market Positioning</h2>
 
       {error && (
         <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
@@ -98,40 +92,6 @@ export default function BusinessModelSection({ round, onComplete }: BusinessMode
       )}
 
       <div className="space-y-6">
-        <div>
-          <label className="block text-sm font-semibold text-slate-900 mb-3">
-            Business Model (Select one)
-          </label>
-          <div className="grid gap-3">
-            {businessModels.map((bm) => (
-              <label
-                key={bm._id}
-                className={`flex items-start gap-3 p-4 border-2 rounded-xl cursor-pointer transition-all ${
-                  deliveryModel === bm._id
-                    ? 'border-blue-600 bg-blue-50'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="deliveryModel"
-                  value={bm._id}
-                  checked={deliveryModel === bm._id}
-                  onChange={() => setDeliveryModel(bm._id)}
-                  className="mt-1"
-                />
-                <div>
-                  <div className="font-semibold text-slate-900">{bm.name}</div>
-                  <div className="text-sm text-slate-600">{bm.description}</div>
-                  {bm.example && (
-                    <div className="text-xs text-slate-500 mt-1">Example: {bm.example}</div>
-                  )}
-                </div>
-              </label>
-            ))}
-          </div>
-        </div>
-
         <div>
           <label className="block text-sm font-semibold text-slate-900 mb-3">
             Market Positioning (Select one or more)
@@ -169,10 +129,10 @@ export default function BusinessModelSection({ round, onComplete }: BusinessMode
 
       <button
         onClick={handleSubmit}
-        disabled={!deliveryModel || positioning.length === 0 || loading}
+        disabled={positioning.length === 0 || loading}
         className="mt-6 w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold px-6 py-3 rounded-xl transition-all"
       >
-        {loading ? 'Saving...' : 'Save Business Model'}
+        {loading ? 'Saving...' : 'Save Market Positioning'}
       </button>
     </div>
   );

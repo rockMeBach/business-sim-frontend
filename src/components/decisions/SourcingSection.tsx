@@ -83,11 +83,7 @@ export default function SourcingSection({ round, onComplete }: any) {
             className="md:mb-3 accent-emerald-600 shrink-0"
           />
 
-          <img
-            src={s.logoUrl}
-            alt={s.name}
-            className="w-12 h-12 md:w-20 md:h-20 object-contain md:mb-3 shrink-0"
-          />
+          <SupplierLogo name={s.name} logoUrl={s.logoUrl} />
 
           <h4 className="md:text-center font-bold text-sm md:text-base leading-tight flex-1 md:flex-none">
             {s.name}
@@ -156,6 +152,55 @@ function DetailRow({ label, value }: any) {
       <span className="text-slate-600 text-left flex-1">{label}</span>
       <span className="font-semibold text-slate-900 text-right">{value}</span>
     </div>
+  );
+}
+
+const AVATAR_COLORS = [
+  "bg-emerald-100 text-emerald-700",
+  "bg-blue-100 text-blue-700",
+  "bg-amber-100 text-amber-700",
+  "bg-rose-100 text-rose-700",
+  "bg-violet-100 text-violet-700",
+  "bg-cyan-100 text-cyan-700",
+];
+
+function colorForName(name: string) {
+  const hash = [...(name || "")].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+function initialsForName(name: string) {
+  return (name || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+}
+
+// Some suppliers have no logoUrl (or a broken one) in the seeded data — fall
+// back to a deterministic initials avatar so every card still shows an image
+// instead of a blank/broken <img>.
+function SupplierLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (!logoUrl || failed) {
+    return (
+      <div
+        className={`w-12 h-12 md:w-20 md:h-20 rounded-full flex items-center justify-center font-bold text-lg md:text-2xl md:mb-3 shrink-0 ${colorForName(name)}`}
+      >
+        {initialsForName(name)}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={logoUrl}
+      alt={name}
+      onError={() => setFailed(true)}
+      className="w-12 h-12 md:w-20 md:h-20 object-contain rounded-full md:mb-3 shrink-0"
+    />
   );
 }
 

@@ -170,7 +170,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
       <div className="lg:col-span-2 space-y-4 md:space-y-6">
         <h2 className="text-xl md:text-2xl lg:text-3xl font-bold">Marketing & Growth</h2>
 
-        <Section title="Customer Acquisition">
+        <Section title="Customer Acquisition" accent="violet">
           {Object.entries(config.acquisition).map(([key, val]: any) => {
             const dataObj = state.acquisition[key];
             const labelMap: any = {
@@ -202,6 +202,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
                   min={minBudget}
                   max={maxBudget}
                   cost={val.cost}
+                  accent="violet"
                   onToggle={() => toggle(state, setState, "acquisition", key)}
                   onChange={(v:number)=>update(state,setState,"acquisition",key,"budget",v)}
                 />
@@ -214,6 +215,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
                 label={labelMap[key] || key}
                 checked={!!dataObj?.enabled}
                 cost={val.cost}
+                accent="violet"
                 onToggle={() => {
                   const current = state.acquisition[key] || {};
                   setState({
@@ -229,7 +231,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
           })}
         </Section>
 
-        <Section title="Retention">
+        <Section title="Retention" accent="fuchsia">
           {Object.entries(config.retention).map(([key, val]: any) => {
             const dataObj = state.retention[key];
             const labelMap: any = {
@@ -244,6 +246,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
                 label={labelMap[key] || key}
                 checked={!!dataObj?.enabled}
                 cost={val.cost}
+                accent="fuchsia"
                 onToggle={() => {
                   const current = state.retention[key] || {};
                   setState({
@@ -259,7 +262,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
           })}
         </Section>
 
-        <Section title="Partnerships">
+        <Section title="Partnerships" accent="amber">
           {Object.entries(config.partnerships || {}).map(([key, val]: any) => {
             const dataObj = state.partnerships[key];
             const labelMap: any = {
@@ -274,6 +277,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
                 label={labelMap[key] || key}
                 checked={!!dataObj?.enabled}
                 cost={val.cost}
+                accent="amber"
                 onToggle={() => {
                   const current = state.partnerships[key] || {};
                   setState({
@@ -292,7 +296,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
         <button
           onClick={handleSave}
           disabled={saving}
-className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-semibold py-3 rounded-xl"
+          className="w-full bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 disabled:from-slate-300 disabled:to-slate-300 text-white font-semibold py-3 rounded-xl shadow-sm"
         >
           {saving ? "Saving..." : "Save Marketing Strategy"}
         </button>
@@ -329,25 +333,53 @@ function update(state:any,set:any,section:string,key:string,field:string,value:n
   });
 }
 
-function Section({ title, children }: any) {
+// Distinct accent per sub-section (acquisition/retention/partnerships) so
+// Marketing reads visually differently from the blue-dominated rest of the
+// decision flow, and each sub-section is easy to tell apart at a glance.
+// Tailwind's JIT scanner needs full literal class names, so accents are a
+// lookup table rather than string-interpolated `bg-${accent}-100`.
+const ACCENTS: Record<string, { headerBorder: string; title: string; card: string; range: string }> = {
+  violet: {
+    headerBorder: 'border-l-4 border-l-violet-500',
+    title: 'text-violet-900',
+    card: 'border-violet-200 bg-gradient-to-br from-violet-50 to-white',
+    range: 'accent-violet-600',
+  },
+  fuchsia: {
+    headerBorder: 'border-l-4 border-l-fuchsia-500',
+    title: 'text-fuchsia-900',
+    card: 'border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 to-white',
+    range: 'accent-fuchsia-600',
+  },
+  amber: {
+    headerBorder: 'border-l-4 border-l-amber-500',
+    title: 'text-amber-900',
+    card: 'border-amber-200 bg-gradient-to-br from-amber-50 to-white',
+    range: 'accent-amber-600',
+  },
+};
+
+function Section({ title, children, accent = 'violet' }: any) {
+  const styles = ACCENTS[accent] || ACCENTS.violet;
   return (
-    <div className="bg-white border rounded-xl md:rounded-2xl p-4 md:p-5 space-y-3 md:space-y-4 shadow-sm">
-      <h3 className="font-semibold text-base md:text-lg">{title}</h3>
+    <div className={`bg-white border rounded-xl md:rounded-2xl p-4 md:p-5 space-y-3 md:space-y-4 shadow-sm ${styles.headerBorder}`}>
+      <h3 className={`font-semibold text-base md:text-lg ${styles.title}`}>{title}</h3>
       {children}
     </div>
   );
 }
 
-function BudgetOption({ label, desc, data, min, max, cost, onToggle, onChange }: any) {
+function BudgetOption({ label, desc, data, min, max, cost, accent = 'violet', onToggle, onChange }: any) {
   const minValue = min ?? 0;
   const maxValue = max ?? minValue;
   const value = data?.budget ?? minValue;
   const costValue = cost ?? 0;
+  const styles = ACCENTS[accent] || ACCENTS.violet;
 
   return (
-    <div className="border rounded-xl p-4 bg-gradient-to-br from-white to-slate-50 space-y-2">
+    <div className={`border rounded-xl p-4 space-y-2 ${styles.card}`}>
       <label className="flex gap-3 items-center">
-        <input type="checkbox" checked={!!data?.enabled} onChange={onToggle} />
+        <input type="checkbox" checked={!!data?.enabled} onChange={onToggle} className={styles.range} />
         <span className="font-medium">{label}</span>
       </label>
 
@@ -365,7 +397,7 @@ function BudgetOption({ label, desc, data, min, max, cost, onToggle, onChange }:
             step={Math.max(1, Math.floor((maxValue - minValue) / 20))}
             value={value}
             onChange={(e) => onChange(+e.target.value)}
-            className="w-full accent-blue-600"
+            className={`w-full ${styles.range}`}
           />
 
           <div className="text-xs text-slate-600 flex justify-between">
@@ -379,12 +411,13 @@ function BudgetOption({ label, desc, data, min, max, cost, onToggle, onChange }:
   );
 }
 
-function Checkbox({ label, checked, cost, onToggle }: any) {
+function Checkbox({ label, checked, cost, accent = 'violet', onToggle }: any) {
   const costValue = cost ?? 0;
+  const styles = ACCENTS[accent] || ACCENTS.violet;
   return (
-    <label className="flex gap-3 p-4 border rounded-xl cursor-pointer bg-gradient-to-br from-white to-slate-50 flex-col">
+    <label className={`flex gap-3 p-4 border rounded-xl cursor-pointer flex-col ${styles.card}`}>
       <div className="flex gap-3">
-        <input type="checkbox" checked={checked} onChange={onToggle} />
+        <input type="checkbox" checked={checked} onChange={onToggle} className={styles.range} />
         <span className="font-medium">{label}</span>
       </div>
       <div className="text-sm font-semibold text-slate-800">
@@ -396,9 +429,9 @@ function Checkbox({ label, checked, cost, onToggle }: any) {
 
 function ImpactCard({ impact, fallbackTotalCost }: any) {
   return (
-    <div className="rounded-xl md:rounded-2xl border bg-gradient-to-br from-white to-slate-50 p-4 md:p-6 shadow-md">
+    <div className="rounded-xl md:rounded-2xl border border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 via-white to-violet-50 p-4 md:p-6 shadow-md">
       <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
-        <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl md:rounded-2xl bg-green-100 text-green-700 flex items-center justify-center text-xl md:text-2xl">
+        <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl md:rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white flex items-center justify-center text-xl md:text-2xl">
           📣
         </div>
         <div>
@@ -406,7 +439,7 @@ function ImpactCard({ impact, fallbackTotalCost }: any) {
           <p className="text-xs text-slate-500">Monthly impact</p>
         </div>
       </div>
-      <div className="text-2xl md:text-3xl font-bold mb-3 md:mb-4">
+      <div className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 text-fuchsia-900">
         {(() => {
           const total = (fallbackTotalCost && fallbackTotalCost > 0)
             ? fallbackTotalCost
