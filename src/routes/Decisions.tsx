@@ -59,7 +59,7 @@ export default function Decisions({ gameState, onUpdateGame }: DecisionsProps) {
 
     onUpdateGame({
       currentRound: 1,
-      maxRounds: 8,
+      maxRounds: 3,
       players: [],
       started: false,
       finished: false,

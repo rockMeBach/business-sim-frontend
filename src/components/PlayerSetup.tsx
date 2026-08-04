@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LogIn, Play } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import type { Player } from "../types/game";
 
 interface PlayerSetupProps {
-  onComplete: (players: Player[]) => void;
+  onComplete: (players: Player[], progress?: { currentRound: number; maxRounds: number }) => void;
 }
 
 type Simulation = {
@@ -23,13 +23,42 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState("");
   const [simulationName, setSimulationName] = useState("");
   const [groupName, setGroupName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loggedIn, setLoggedIn] = useState(false);
+  // Server-derived resume point (mongo: PlayerRoundResult) — replaces the
+  // old behavior of always starting fresh at round 1 in a new browser/device
+  // or after player data gets recreated server-side.
+  const [progress, setProgress] = useState<{ currentRound: number; maxRounds: number } | null>(null);
 
-  const canLogin = username.trim() && password.trim();
+  // Groups are loaded up front (not tied to any account) so the player can
+  // pick which one they belong to before entering credentials — usernames
+  // are only unique WITHIN a group, so the group is part of identifying
+  // the account, not just a display label shown after login.
+  useEffect(() => {
+    const loadGroups = async () => {
+      try {
+        const simsRes = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/simulation/list`);
+        const sims: Simulation[] = Array.isArray(simsRes.data) ? simsRes.data : [];
+        const sim = sims[0];
+        if (!sim) return;
+        setSimulationName(sim.name);
+
+        const groupsRes = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/group/by-simulation/${sim._id}`);
+        const grps: Group[] = Array.isArray(groupsRes.data) ? groupsRes.data : [];
+        setGroups(grps);
+      } catch {
+        setError("Failed to load groups. Please refresh.");
+      }
+    };
+    loadGroups();
+  }, []);
+
+  const canLogin = username.trim() && password.trim() && selectedGroupId;
   const handleLogin = async () => {
     try {
       setLoading(true);
@@ -37,29 +66,21 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
 
       const res = await axios.post(
         `${import.meta.env.VITE_BACKEND_URL}/api/auth/login`,
-        { username, password }
+        { username, password, groupId: selectedGroupId }
       );
 
-      const { token, userId, simulationId, groupId } = res.data;
+      const { token, userId, simulationId, groupId, currentRound, maxRounds } = res.data;
 
-      // A user's simulation/group is fixed on their account (assigned at
-      // creation) — it must never be picked or overridden client-side, or
-      // decisions get tagged to a simulation the account isn't part of.
       localStorage.setItem("jwt", token);
       localStorage.setItem("userId", userId);
       localStorage.setItem("simulationId", simulationId);
       localStorage.setItem("groupId", groupId);
 
-      const [simsRes, groupsRes] = await Promise.all([
-        axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/simulation/list`),
-        axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/group/by-simulation/${simulationId}`),
-      ]);
+      if (typeof currentRound === "number" && typeof maxRounds === "number") {
+        setProgress({ currentRound, maxRounds });
+      }
 
-      const sims: Simulation[] = Array.isArray(simsRes.data) ? simsRes.data : [];
-      const grps: Group[] = Array.isArray(groupsRes.data) ? groupsRes.data : [];
-      setSimulationName(sims.find((s) => s._id === simulationId)?.name || "");
-      setGroupName(grps.find((g) => g._id === groupId)?.name || "");
-
+      setGroupName(groups.find((g) => g._id === groupId)?.name || "");
       setLoggedIn(true);
     } catch (err: any) {
       setError(err.response?.data?.message || "Login failed");
@@ -77,7 +98,7 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
       decisions: {},
     };
 
-    onComplete([player]);
+    onComplete([player], progress ?? undefined);
     navigate("/decisions", { replace: true });
   };
 
@@ -102,6 +123,19 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
               if (canLogin) handleLogin();
             }}
           >
+            <select
+              value={selectedGroupId}
+              onChange={(e) => setSelectedGroupId(e.target.value)}
+              className="w-full px-4 py-2 border rounded-lg bg-white text-slate-900"
+            >
+              <option value="" disabled>
+                {groups.length ? "Select your group" : "Loading groups..."}
+              </option>
+              {groups.map((g) => (
+                <option key={g._id} value={g._id}>{g.name}</option>
+              ))}
+            </select>
+
             <input
               placeholder="Username"
               value={username}
@@ -136,6 +170,11 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
               <div>
                 <span className="font-medium text-slate-500">Group:</span> {groupName || "—"}
               </div>
+              {progress && (
+                <div>
+                  <span className="font-medium text-slate-500">Resuming at:</span> Round {progress.currentRound} of {progress.maxRounds}
+                </div>
+              )}
             </div>
 
             <button

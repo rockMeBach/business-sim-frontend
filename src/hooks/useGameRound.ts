@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { GameState } from '../types/game';
 
-const DEFAULT_ROUND = { currentRound: 1, maxRounds: 8 };
+const DEFAULT_ROUND = { currentRound: 1, maxRounds: 3 };
 
 export function useGameRound() {
   const [round, setRound] = useState(DEFAULT_ROUND);
