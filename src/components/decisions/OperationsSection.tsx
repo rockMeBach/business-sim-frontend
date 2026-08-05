@@ -4,6 +4,7 @@ import axios from "axios";
 import { Users, Award, DollarSign, } from "lucide-react";
 import { getHRData } from "../../api/hrApi";
 import { formatCurrency } from "../../utils/format";
+import { fetchSavedDecisions } from "../../api/decisions";
 import EmployeeCard from "../EmployeeCard";
 import Slider from "../Slider";
 
@@ -46,12 +47,31 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    getHRData().then((res: any) => {
+    let cancelled = false;
+
+    const load = async () => {
+      const res: any = await getHRData();
+      if (cancelled) return;
       setTopManagement(res.data.topManagement);
       setEmployees(res.data.employees);
+
+      // This screen previously kept nothing at all — not even a local draft —
+      // so a refresh wiped the roster and both budgets. Hydrate from what was
+      // actually saved for this player and round.
+      const saved = await fetchSavedDecisions(round);
+      if (cancelled) return;
+      const stepNine = saved?.stepNine;
+      if (stepNine) {
+        setSelectedEmployees(stepNine.selectedEmployees ?? []);
+        setTraining(stepNine.educationBudgetPerRider ?? 0);
+        setBonus(stepNine.riderBonusBudget ?? 0);
+      }
       setLoading(false);
-    });
-  }, []);
+    };
+
+    load();
+    return () => { cancelled = true; };
+  }, [round]);
 
   const toggleEmployee = (id: string) => {
     setSelectedEmployees(prev =>
@@ -104,6 +124,9 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
           simulationId: localStorage.getItem("simulationId"),
           roundNumber: round,
           corporateTeam,
+          // Persisted alongside the derived headcounts so the exact roster can
+          // be restored on reload.
+          selectedEmployees,
           educationBudgetPerRider: training,
           riderBonusBudget: bonus,
         }

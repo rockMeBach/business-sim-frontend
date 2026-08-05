@@ -6,6 +6,7 @@ import RDInvestmentSlider from "../RDInvestmentSlider";
 import QualitySelector from "../QualitySelector";
 import ProductCategoriesSection from "./ProductCategoriesSection";
 import { formatRupees } from "../../utils/format";
+import { fetchSavedDecisions } from "../../api/decisions";
 
 export default function PricingInnovationPage({ round, onComplete }: any) {
   const [categories, setCategories] = useState<any[]>([]);
@@ -39,7 +40,26 @@ export default function PricingInnovationPage({ round, onComplete }: any) {
         setFeatures(res.data.features);
         setConfig(res.data.config);
       });
-  }, []);
+
+    // This page kept no state of its own between visits — quality level,
+    // margin, R&D and feature picks all reset to defaults on every reload,
+    // even after a successful save. Restore them from the server.
+    fetchSavedDecisions(round).then(saved => {
+      const pricing = saved?.pricing;
+      if (!pricing) return;
+      if (typeof pricing.rdInvestment === "number") setRdInvestment(pricing.rdInvestment);
+      if (Array.isArray(pricing.selectedFeatures)) setSelectedFeatures(pricing.selectedFeatures);
+      const firstCategory = pricing.categories?.[0];
+      if (firstCategory) {
+        if (typeof firstCategory.qualityLevel === "number") {
+          setGlobalQualityLevel(firstCategory.qualityLevel);
+        }
+        if (typeof firstCategory.marginMultiplier === "number") {
+          setMarginMultiplier(firstCategory.marginMultiplier);
+        }
+      }
+    });
+  }, [round]);
 
   const pricingCategories = categories.filter(c =>
     selectedCategories.includes(c.name.toLowerCase())
@@ -62,15 +82,21 @@ const pricingCategoriesData = pricingCategories.map(cat => {
       ? cat.baseMonthlyDemand
       : 0;
 
-  // YOUR REQUIRED FORMULAS
+  // These are the client's optimistic figures; the server recomputes
+  // qualityPrice/finalSellingPrice authoritatively on save
+  // (controllers/pricingSave.controller.js), so treat them as a preview only.
   const qualityPrice =
     baseMonthlyDemand * qualityMultiplier;
 
   const finalSellingPrice =
     baseMonthlyDemand * safeMargin;
 
-  const monthlyRevenue =
-    finalSellingPrice * baseMonthlyDemand;
+  // monthlyRevenue used to be sent here as finalSellingPrice * demand. It was
+  // never read by the scoring engine, and because the server overwrote
+  // finalSellingPrice without recomputing it, the stored value contradicted
+  // its own row (Food: price 30,294 x demand 4,950 = 149,955,300, but the
+  // record said 62,481,375). Revenue is derived per segment by the scoring
+  // engine instead — see utils/scoringEngine/marketShare.js.
 
   return {
     categoryId: cat.categoryId,
@@ -83,9 +109,7 @@ const pricingCategoriesData = pricingCategories.map(cat => {
     qualityPrice,
 
     marginMultiplier: safeMargin,
-    finalSellingPrice,
-
-    monthlyRevenue
+    finalSellingPrice
   };
 });
 

@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { formatCurrency } from "../../utils/format";
+import { readDraft, writeDraft } from "../../utils/decisionStorage";
+import { fetchSavedDecisions } from "../../api/decisions";
 
 interface MarketingSectionProps {
   round: number;
@@ -114,38 +116,38 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
           partnerships: buildSectionDefaults(organizedConfig.partnerships),
         };
 
-        console.log("Base state:", baseState);
+        // Hydrate from the SERVER first — that's what was actually submitted
+        // for this player and round. A local draft is only a fallback for
+        // edits that were never saved.
+        const savedDecisions = await fetchSavedDecisions(round);
+        const serverMarketing = savedDecisions?.stepEight?.marketing ?? null;
+        const draft = readDraft<any>(STORAGE_KEY, round);
+        const source = serverMarketing ?? draft;
 
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved);
-            const mergeSection = (sectionName: 'acquisition'|'retention'|'partnerships') => {
-              const base = baseState[sectionName];
-              const saved = parsed[sectionName] || {};
-              const merged: any = {};
-              Object.keys(base).forEach(key => {
-                const entry = saved[key] ? { ...base[key], ...saved[key] } : base[key];
-                // Budgets stored before the slider used round notches can sit
-                // off the step grid (e.g. 34,500). Snap them on load, or the
-                // slider would jump to the nearest notch while the Cost label
-                // kept showing the old off-grid figure.
-                if (typeof entry.budget === 'number') {
-                  entry.budget = Math.round(entry.budget / DEFAULT_BUDGET_STEP) * DEFAULT_BUDGET_STEP;
-                }
-                merged[key] = entry;
-              });
-              return merged;
-            };
-            
-            setState({
-              acquisition: mergeSection('acquisition'),
-              retention: mergeSection('retention'),
-              partnerships: mergeSection('partnerships'),
+        if (source) {
+          const mergeSection = (sectionName: 'acquisition'|'retention'|'partnerships') => {
+            const base = baseState[sectionName];
+            const incoming = source[sectionName] || {};
+            const merged: any = {};
+            Object.keys(base).forEach(key => {
+              const entry = incoming[key] ? { ...base[key], ...incoming[key] } : base[key];
+              // Budgets stored before the slider used round notches can sit
+              // off the step grid (e.g. 34,500). Snap them on load, or the
+              // slider would jump to the nearest notch while the Cost label
+              // kept showing the old off-grid figure.
+              if (typeof entry.budget === 'number') {
+                entry.budget = Math.round(entry.budget / DEFAULT_BUDGET_STEP) * DEFAULT_BUDGET_STEP;
+              }
+              merged[key] = entry;
             });
-          } catch {
-            setState(baseState);
-          }
+            return merged;
+          };
+
+          setState({
+            acquisition: mergeSection('acquisition'),
+            retention: mergeSection('retention'),
+            partnerships: mergeSection('partnerships'),
+          });
         } else {
           setState(baseState);
         }
@@ -158,12 +160,15 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
     };
 
     load();
-  }, []);
+    // Re-hydrate when the round advances — each round has its own saved answers.
+  }, [round]);
 
   useEffect(() => {
     if (!state) return;
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    // Draft only — scoped to this player/simulation/round so it can't be
+    // picked up by anyone else. The server copy is written on Save.
+    writeDraft(STORAGE_KEY, round, state);
 
     axios
       .post(
@@ -172,7 +177,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
       )
       .then(res => setImpact(res.data))
       .catch(() => {});
-  }, [state]);
+  }, [state, round]);
 
   const handleSave = async () => {
     setSaving(true);

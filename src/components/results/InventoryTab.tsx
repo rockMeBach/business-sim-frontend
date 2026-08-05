@@ -26,7 +26,7 @@ export default function InventoryTab() {
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
           <Package className="w-5 h-5 text-blue-600 mb-2" />
           <p className="text-4xl font-bold text-blue-700">
-            {data.summary.totalDemand.toLocaleString("en-IN")}
+            {formatNumber(data.summary.totalDemand)}
           </p>
           <p className="text-sm font-semibold text-slate-600">Total Demand</p>
         </div>
@@ -34,7 +34,7 @@ export default function InventoryTab() {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
           <ShoppingCart className="w-5 h-5 text-emerald-600 mb-2" />
           <p className="text-4xl font-bold text-emerald-700">
-            {data.summary.totalSales.toLocaleString("en-IN")}
+            {formatNumber(data.summary.totalSales)}
           </p>
           <p className="text-sm font-semibold text-slate-600">Total Sales</p>
         </div>
@@ -50,7 +50,10 @@ export default function InventoryTab() {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
           <AlertTriangle className="w-5 h-5 text-emerald-600 mb-2" />
           <p className="text-4xl font-bold text-emerald-700">
-            {data.summary.stockouts}/52
+            {/* Denominator is however many weeks this round actually covers —
+                it was hardcoded to 52, implying a round was a full year while
+                the chart beside it rendered only the round's own weeks. */}
+            {formatNumber(data.summary.stockouts)}/{data.weeklyData?.length ?? 0}
           </p>
           <p className="text-sm font-semibold text-slate-600">Stockouts</p>
         </div>
@@ -106,7 +109,7 @@ export default function InventoryTab() {
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="week" interval={1} />
               <YAxis />
-              <Tooltip formatter={(value) => Number(value).toLocaleString("en-IN")} />
+              <Tooltip formatter={(value) => formatNumber(Number(value))} />
               <Area
                 type="monotone"
                 dataKey="demand"
@@ -142,13 +145,13 @@ export default function InventoryTab() {
                     >
                       <td className="px-3 py-2">{row.week}</td>
                       <td className="px-3 py-2 text-right">
-                        {row.demand.toLocaleString("en-IN")}
+                        {formatNumber(row.demand)}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        {row.sales.toLocaleString("en-IN")}
+                        {formatNumber(row.sales)}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        {row.inventory.toLocaleString("en-IN")}
+                        {formatNumber(row.inventory)}
                       </td>
                     </tr>
                   );

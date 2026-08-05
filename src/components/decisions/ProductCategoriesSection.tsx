@@ -4,6 +4,8 @@ import axios from 'axios';
 import { Lock } from 'lucide-react';
 import ImpactPie from '../charts/ImpactPies';
 import { formatNumber, formatRupees } from '../../utils/format';
+import { readDraft, writeDraft } from '../../utils/decisionStorage';
+import { fetchSavedDecisions } from '../../api/decisions';
 
 interface ProductCategoriesSectionProps {
   round: number;
@@ -59,22 +61,41 @@ export default function ProductCategoriesSection({
       const fetchedCategories = catRes.data || [];
       setCategories(fetchedCategories);
 
-      const savedSelectionsRaw = localStorage.getItem(selectionStorageKey);
-      const savedSelections = savedSelectionsRaw
-        ? (JSON.parse(savedSelectionsRaw) as Record<string, boolean>)
-        : null;
+      // Server first: what this player actually saved for this round. A local
+      // draft only fills in for edits that were never submitted.
+      const savedDecisions = await fetchSavedDecisions(round);
+      const savedCategories: any[] | null = savedDecisions?.productCategory?.categories ?? null;
+      const draftSelections = readDraft<Record<string, boolean>>(selectionStorageKey, round);
+
+      const savedSelections: Record<string, boolean> | null = savedCategories
+        ? savedCategories.reduce(
+            (acc, c) => ({ ...acc, [String(c.categoryId)]: c.enabled !== false }),
+            {} as Record<string, boolean>
+          )
+        : draftSelections;
 
       const initialSelections = (fetchedCategories as Category[]).reduce(
         (acc, cat) => ({
           ...acc,
-          [cat._id]: savedSelections?.[cat._id] ?? true,
+          // Categories absent from a saved set were deliberately deselected,
+          // so they stay off; with no saved set at all we default to on.
+          [cat._id]: savedSelections
+            ? savedSelections[cat._id] ?? false
+            : true,
         }),
         {} as Record<string, boolean>
       );
       setSelections(initialSelections);
 
-      const savedCapacityRaw = localStorage.getItem(capacityStorageKey);
-      setWarehouseCapacity(savedCapacityRaw ? Number(savedCapacityRaw) : '');
+      const savedCapacity = savedDecisions?.productCategory?.warehouseCapacity;
+      const draftCapacity = readDraft<number | ''>(capacityStorageKey, round);
+      setWarehouseCapacity(
+        typeof savedCapacity === 'number'
+          ? savedCapacity
+          : typeof draftCapacity === 'number'
+          ? draftCapacity
+          : ''
+      );
     } catch {
       setError('Failed to load data');
     } finally {
@@ -84,24 +105,25 @@ export default function ProductCategoriesSection({
 
   useEffect(() => {
     fetchAll();
+    // Re-hydrate when the round advances — each round has its own answers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [round]);
 
   useEffect(() => {
     if (!categories.length) return;
 
-    localStorage.setItem(selectionStorageKey, JSON.stringify(selections));
+    writeDraft(selectionStorageKey, round, selections);
 
     const selectedNames = categories
       .filter((cat) => selections[cat._id])
       .map((cat) => cat.name.toLowerCase());
 
     onCategorySelectionChange?.(selectedNames);
-  }, [categories, selections, onCategorySelectionChange, selectionStorageKey]);
+  }, [categories, selections, onCategorySelectionChange, selectionStorageKey, round]);
 
   useEffect(() => {
-    localStorage.setItem(capacityStorageKey, String(warehouseCapacity));
-  }, [warehouseCapacity, capacityStorageKey]);
+    writeDraft(capacityStorageKey, round, warehouseCapacity);
+  }, [warehouseCapacity, capacityStorageKey, round]);
 
   const toggleCategory = (categoryId: string) => {
     setSelections((prev) => ({

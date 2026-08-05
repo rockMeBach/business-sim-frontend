@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { Truck, Settings, Handshake, Scale } from "lucide-react";
 import { formatCurrency, formatNumber } from "../../utils/format";
+import { readDraft, writeDraft } from "../../utils/decisionStorage";
+import { fetchSavedDecisions } from "../../api/decisions";
 
 interface DeliverySectionProps {
   round: number;
@@ -53,21 +55,38 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
           setCurrentBikes(configRes.data.currentTotals.totalBikers || 0);
         }
 
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const s = JSON.parse(saved);
-          setOwnFleet(s.ownFleet);
-          setRiderCount(s.riderCount);
-          setBikeCount(s.bikeCount);
-          setElectricPercent(s.electricPercent);
-          setRouteOptimization(s.routeOptimization);
-          setRealTimeTracking(s.realTimeTracking);
-          setBatchingAlgorithm(s.batchingAlgorithm);
-          setHyperlocalWarehousing(s.hyperlocalWarehousing);
-          setImpact(s.impact);
+        // Server first — the fleet this player actually saved for this round.
+        const savedDecisions = await fetchSavedDecisions(round);
+        const stepFour = savedDecisions?.stepFour;
+
+        if (stepFour) {
+          const fleet = stepFour.deliveryFleet ?? {};
+          const logistics = stepFour.logisticsOptimization ?? {};
+          setOwnFleet(!!fleet.ownFleet);
+          setRiderCount(fleet.ridersPerCity ?? configRes.data.ownFleet.riders.min);
+          setBikeCount(fleet.bikesPerCity ?? configRes.data.ownFleet.bikes.min);
+          setElectricPercent(fleet.electricBikes?.percentage ?? 0);
+          setRouteOptimization(!!logistics.routeOptimization);
+          setRealTimeTracking(!!logistics.realTimeTracking);
+          setBatchingAlgorithm(!!logistics.batchingAlgorithm);
+          setHyperlocalWarehousing(!!logistics.hyperlocalWarehousing);
+          // impact is recomputed by the live-calculate effect below.
         } else {
-          setRiderCount(configRes.data.ownFleet.riders.min);
-          setBikeCount(configRes.data.ownFleet.bikes.min);
+          const draft = readDraft<any>(STORAGE_KEY, round);
+          if (draft) {
+            setOwnFleet(draft.ownFleet);
+            setRiderCount(draft.riderCount);
+            setBikeCount(draft.bikeCount);
+            setElectricPercent(draft.electricPercent);
+            setRouteOptimization(draft.routeOptimization);
+            setRealTimeTracking(draft.realTimeTracking);
+            setBatchingAlgorithm(draft.batchingAlgorithm);
+            setHyperlocalWarehousing(draft.hyperlocalWarehousing);
+            setImpact(draft.impact);
+          } else {
+            setRiderCount(configRes.data.ownFleet.riders.min);
+            setBikeCount(configRes.data.ownFleet.bikes.min);
+          }
         }
       } catch {
         setError("Failed to load delivery configuration");
@@ -76,7 +95,8 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
       }
     };
     init();
-  }, []);
+    // Re-hydrate when the round advances.
+  }, [round]);
 
   /* ================= LIVE CALCULATION ================= */
   useEffect(() => {
@@ -108,20 +128,18 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
         setImpact(res.data);
         setThirdParty(res.data?.thirdPartyDelivery?.isUsed || false);
 
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            ownFleet,
-            riderCount,
-            bikeCount,
-            electricPercent,
-            routeOptimization,
-            realTimeTracking,
-            batchingAlgorithm,
-            hyperlocalWarehousing,
-            impact: res.data
-          })
-        );
+        // Draft only, scoped to this player/simulation/round.
+        writeDraft(STORAGE_KEY, round, {
+          ownFleet,
+          riderCount,
+          bikeCount,
+          electricPercent,
+          routeOptimization,
+          realTimeTracking,
+          batchingAlgorithm,
+          hyperlocalWarehousing,
+          impact: res.data
+        });
       } catch {
         // silent
       }
@@ -137,7 +155,8 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
     realTimeTracking,
     batchingAlgorithm,
     hyperlocalWarehousing,
-    config
+    config,
+    round
   ]);
   const handleSubmit = async () => {
     try {

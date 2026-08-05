@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { formatNumber } from "../utils/format";
 import {
   ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Cell,
@@ -104,10 +105,10 @@ export default function CategorySummary({ category, onSegmentClick }: any) {
 
       {/* KPI ROW */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryKpi label="Total Score" value={totalScore.toLocaleString()} sub="Across all segments" icon={<TrendingUp />} />
+        <SummaryKpi label="Total Score" value={formatNumber(totalScore)} sub="Across all segments" icon={<TrendingUp />} />
         <SummaryKpi label="Avg Multiplier" value={`×${avgMultiplier.toFixed(2)}`} sub="Decision impact" icon={<Target />} />
         <SummaryKpi label="Avg Market Share" value={`${avgShare.toFixed(1)}%`} sub="Your position" icon={<ShoppingCart />} />
-        <SummaryKpi label="Total Sales" value={totalSales.toLocaleString()} sub={`of ${totalDemand.toLocaleString()} demand`} icon={<DollarSign />} />
+        <SummaryKpi label="Total Sales" value={formatNumber(totalSales)} sub={`of ${formatNumber(totalDemand)} demand`} icon={<DollarSign />} />
       </div>
 
       {/* MARKET CIRCLES */}
@@ -143,8 +144,8 @@ export default function CategorySummary({ category, onSegmentClick }: any) {
                 </div>
 
                 <h4 className="font-bold capitalize">{seg}</h4>
-                <p className="text-xs">Sales: {sales.toLocaleString()}</p>
-                <p className="text-xs text-slate-500">Demand: {demand.toLocaleString()}</p>
+                <p className="text-xs">Sales: {formatNumber(sales)}</p>
+                <p className="text-xs text-slate-500">Demand: {formatNumber(demand)}</p>
               </button>
             );
           })}

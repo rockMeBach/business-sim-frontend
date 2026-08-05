@@ -43,7 +43,7 @@ export default function ScoresTargetsTab() {
               New Total Ranking Score
             </p>
             <p className="text-6xl font-bold mt-1">
-              {data.totalScore.toLocaleString()}
+              {formatNumber(data.totalScore)}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -51,7 +51,7 @@ export default function ScoresTargetsTab() {
             <div className="text-right">
               <p className="text-blue-200 text-sm">Previous rounds</p>
               <p className="text-5xl font-bold">
-                {data.previousScore.toLocaleString()}
+                {formatNumber(data.previousScore)}
               </p>
             </div>
           </div>
@@ -213,7 +213,7 @@ export default function ScoresTargetsTab() {
           </span>
         </div>
         <span className="text-4xl font-bold">
-          {data.previousScore.toLocaleString()}
+          {formatNumber(data.previousScore)}
         </span>
       </div>
     </div>

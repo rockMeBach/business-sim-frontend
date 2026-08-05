@@ -1,6 +1,6 @@
 import { BarChart3, Users, Package, Truck, TrendingUp } from 'lucide-react';
 import type { Player } from '../../types/game';
-import { formatCurrency } from '../../utils/format';
+import { formatCurrency, formatNumber } from '../../utils/format';
 
 interface PerformanceTabProps {
   player: Player;
@@ -85,7 +85,7 @@ export default function PerformanceTab({ player, round }: PerformanceTabProps) {
               <div className="flex justify-between text-sm mb-2">
                 <span className="font-medium text-slate-700">{data.month}</span>
                 <div className="flex gap-4">
-                  <span className="text-slate-600">{data.orders.toLocaleString()} orders</span>
+                  <span className="text-slate-600">{formatNumber(data.orders)} orders</span>
                   <span className="font-semibold text-blue-700">{formatCurrency(data.revenue * 100000)}</span>
                 </div>
               </div>

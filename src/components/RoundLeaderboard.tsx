@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Trophy, Medal, Crown, ChevronRight, RefreshCw, Clock } from 'lucide-react';
+import { formatNumber } from '../utils/format';
 
 interface LeaderboardPlayer {
   userId: string;
@@ -170,14 +171,14 @@ export default function RoundLeaderboard({
                         <h3 className="font-semibold text-slate-900 text-sm md:text-lg truncate">{player.username}</h3>
                         <p className="text-xs md:text-sm text-slate-600">
                           {player.hasSubmitted
-                            ? `This round: ${player.roundScore?.toLocaleString()} pts`
+                            ? `This round: ${formatNumber(player.roundScore ?? 0)} pts`
                             : 'Still playing this round'}
                         </p>
                       </div>
 
                       <div className="text-right flex-shrink-0">
                         <div className="text-lg md:text-2xl font-bold text-slate-900">
-                          {player.cumulativeScore.toLocaleString()}
+                          {formatNumber(player.cumulativeScore)}
                         </div>
                         <div className="text-xs md:text-sm text-slate-600">total points</div>
                       </div>
@@ -197,7 +198,7 @@ export default function RoundLeaderboard({
                   Congratulations {topPlayer.username}!
                 </h2>
                 <p className="text-xs md:text-base text-slate-600">
-                  Won the Quick Commerce Simulation with {topPlayer.cumulativeScore.toLocaleString()} total points!
+                  Won the Quick Commerce Simulation with {formatNumber(topPlayer.cumulativeScore)} total points!
                 </p>
               </div>
             )}

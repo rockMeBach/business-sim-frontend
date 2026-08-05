@@ -2,12 +2,18 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { formatCurrency, formatNumber, formatRupees } from "../../utils/format";
+import { readDraft, writeDraft } from "../../utils/decisionStorage";
+import { fetchSavedDecisions } from "../../api/decisions";
+
+const STORAGE_KEY = "selectedSupplierId";
 
 export default function SourcingSection({ round, onComplete }: any) {
   const [suppliers, setSuppliers] = useState<any[]>([]);
-  const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(
-    localStorage.getItem("selectedSupplierId")
-  );
+  // Starts empty and is hydrated below. It used to initialise straight from a
+  // global "selectedSupplierId" key, so whoever logged in next inherited the
+  // previous player's supplier — already selected, ready to be re-saved as
+  // their own.
+  const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,9 +24,23 @@ export default function SourcingSection({ round, onComplete }: any) {
       .catch(() => setError("Failed to load suppliers"));
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const hydrate = async () => {
+      const saved = await fetchSavedDecisions(round);
+      if (cancelled) return;
+      const fromServer = saved?.sourcing?.supplierId;
+      setSelectedSupplierId(
+        fromServer ? String(fromServer) : readDraft<string>(STORAGE_KEY, round)
+      );
+    };
+    hydrate();
+    return () => { cancelled = true; };
+  }, [round]);
+
   const selectSupplier = (supplierId: string) => {
     setSelectedSupplierId(supplierId);
-    localStorage.setItem("selectedSupplierId", supplierId);
+    writeDraft(STORAGE_KEY, round, supplierId);
   };
 
   const handleSave = async () => {

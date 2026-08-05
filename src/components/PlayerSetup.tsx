@@ -4,6 +4,7 @@ import { LogIn, Play } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import type { Player } from "../types/game";
+import { purgeLegacyGlobalDecisionKeys } from "../utils/decisionStorage";
 
 interface PlayerSetupProps {
   onComplete: (players: Player[], progress?: { currentRound: number; maxRounds: number }) => void;
@@ -70,6 +71,12 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
       );
 
       const { token, userId, simulationId, groupId, currentRound, maxRounds } = res.data;
+
+      // Drop the pre-scoping global decision keys before establishing the new
+      // identity. They belong to whoever used this browser last, and any
+      // component still reading a bare key would otherwise hand this player
+      // someone else's answers.
+      purgeLegacyGlobalDecisionKeys();
 
       localStorage.setItem("jwt", token);
       localStorage.setItem("userId", userId);

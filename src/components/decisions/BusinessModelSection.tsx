@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { usePersistentState } from '../../hooks/usePersistentState';
+import { readDraft, writeDraft } from '../../utils/decisionStorage';
+import { fetchSavedDecisions } from '../../api/decisions';
 
 interface BusinessModelSectionProps {
   round: number;
@@ -10,34 +11,48 @@ interface BusinessModelSectionProps {
 
 type MarketPosition = { _id: string; name: string; description?: string; focus?: string };
 
+const STORAGE_KEY = 'step1_positioning';
+
 export default function BusinessModelSection({ round, onComplete }: BusinessModelSectionProps) {
-  const [positioning, setPositioning] = usePersistentState<string[]>('step1_positioning', []);
+  // Was usePersistentState('step1_positioning'), a browser-global key with no
+  // player or round in it — so the next player to log in inherited these picks.
+  const [positioning, setPositioning] = useState<string[]>([]);
   const [marketPositions, setMarketPositions] = useState<MarketPosition[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchOptions = async () => {
       try {
         setLoading(true);
         setError(null);
         const { data } = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/step-one/options`);
+        if (cancelled) return;
         setMarketPositions(data?.marketPositions ?? []);
+
+        const saved = await fetchSavedDecisions(round);
+        if (cancelled) return;
+        const savedIds: string[] | undefined = saved?.stepOne?.marketPositionIds?.map(String);
+        setPositioning(savedIds?.length ? savedIds : readDraft<string[]>(STORAGE_KEY, round) ?? []);
       } catch (err) {
         console.error(err);
-        setError('Failed to load options. Please retry.');
+        if (!cancelled) setError('Failed to load options. Please retry.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchOptions();
-  }, []);
+    return () => { cancelled = true; };
+  }, [round]);
 
   const handlePositioningChange = (posId: string) => {
     const newPositioning = positioning.includes(posId)
       ? positioning.filter((id: string) => id !== posId)
       : [...positioning, posId];
     setPositioning(newPositioning);
+    writeDraft(STORAGE_KEY, round, newPositioning);
   };
 
   const handleSubmit = async () => {

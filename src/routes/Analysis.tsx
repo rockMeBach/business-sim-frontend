@@ -10,6 +10,7 @@ import { HelpCircle, Trophy } from "lucide-react";
 import CategorySummary from "../components/CategorySummary";
 import { useGameRound } from "../hooks/useGameRound";
 import { formatMultiplier, formatNumber } from "../utils/format";
+import { fetchSavedDecisions } from "../api/decisions";
 
 
 // ---------------- TYPES ----------------
@@ -54,7 +55,6 @@ type AnalysisData = {
 
 type Segment = "premium" | "standard" | "basic" | "discount";
 const SEGMENTS: Segment[] = ["premium", "standard", "basic", "discount"];
-const SELECTION_KEY = "step2_selections";
 
 export default function AnalysisPage() {
   const navigate = useNavigate();
@@ -87,8 +87,9 @@ export default function AnalysisPage() {
   const activeCategory = categories.find((c) => c._id === categoryId) ?? null;
   const activeSegment = segment && SEGMENTS.includes(segment) ? segment : null;
 
-  // ---------------- LOAD CATEGORIES (once) ----------------
+  // ---------------- LOAD CATEGORIES ----------------
   useEffect(() => {
+    if (!hasCompletedRound) return;
     let cancelled = false;
 
     const loadCategories = async () => {
@@ -97,14 +98,30 @@ export default function AnalysisPage() {
       );
       if (cancelled) return;
       const all: Category[] = res.data || [];
-      const raw = localStorage.getItem(SELECTION_KEY);
-      const selections = raw ? JSON.parse(raw) : {};
-      setCategories(all.filter((c) => selections[c._id]));
+
+      // Which categories this player actually played in the round being
+      // viewed, read from the server. This used to come out of the shared
+      // "step2_selections" localStorage key, which belonged to whoever last
+      // used the browser and reflected the CURRENT round, not the one on
+      // screen — so the analysis sidebar could list another player's
+      // categories entirely.
+      const saved = await fetchSavedDecisions(viewingRound);
+      if (cancelled) return;
+
+      const played = saved?.productCategory?.categories;
+      if (played?.length) {
+        const enabled = new Set(
+          played.filter((c: any) => c.enabled !== false).map((c: any) => String(c.categoryId))
+        );
+        setCategories(all.filter((c) => enabled.has(String(c._id))));
+      } else {
+        setCategories(all);
+      }
     };
     loadCategories();
 
     return () => { cancelled = true; };
-  }, []);
+  }, [viewingRound, hasCompletedRound]);
 
   // Deep-linking straight to a category (e.g. pasting a URL) should expand
   // its segment list in the sidebar to match.
@@ -386,7 +403,9 @@ export default function AnalysisPage() {
                     <div key={i}>
                       <div className="flex justify-between text-xs md:text-sm mb-1">
                         <span className="truncate pr-2">{b.keyIndicator}</span>
-                        <span className="font-bold whitespace-nowrap">{b.totalScore ?? b.yourTotalScore ?? 0}</span>
+                        <span className="font-bold whitespace-nowrap">
+                          {formatNumber(b.totalScore ?? b.yourTotalScore ?? 0)}
+                        </span>
                       </div>
                       <div className="h-3 bg-slate-100 rounded-full">
                         <div

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { Laptop } from "lucide-react";
 import { formatCurrency, formatNumber } from "../../utils/format";
+import { readDraft, writeDraft } from "../../utils/decisionStorage";
+import { fetchSavedDecisions } from "../../api/decisions";
 
 interface TechnologySectionProps {
   round: number;
@@ -27,11 +29,21 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
       );
       setConfig(data);
 
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setSelections(parsed);
-        setWebsiteBudget(parsed.websiteBudget || 0);
+      // Server first — what this player saved for this round. The draft is a
+      // fallback for edits that were never submitted.
+      const savedDecisions = await fetchSavedDecisions(round);
+      const stepFive = savedDecisions?.stepFive;
+      const draft = readDraft<any>(STORAGE_KEY, round);
+
+      if (stepFive) {
+        setSelections({
+          customerFacing: stepFive.customerFacing ?? {},
+          operations: stepFive.operations ?? {}
+        });
+        setWebsiteBudget(stepFive.websiteBudget ?? draft?.websiteBudget ?? 0);
+      } else if (draft) {
+        setSelections(draft);
+        setWebsiteBudget(draft.websiteBudget || 0);
       } else {
         setSelections({
           customerFacing: {
@@ -52,7 +64,8 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
       setLoading(false);
     };
     load();
-  }, []);
+    // Re-hydrate when the round advances.
+  }, [round]);
 
   /* ===== TOGGLE ===== */
   const toggle = (section: string, key: string) => {
@@ -78,14 +91,11 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
         }
       );
       setResult(data);
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ ...selections, websiteBudget })
-      );
+      writeDraft(STORAGE_KEY, round, { ...selections, websiteBudget });
     };
 
     calculate();
-  }, [selections, websiteBudget, config]);
+  }, [selections, websiteBudget, config, round]);
 
   /* ===== SAVE ===== */
   const handleSave = async () => {
