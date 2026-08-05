@@ -118,11 +118,10 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
     return <div>Loading Technology Setup...</div>;
   }
 
-  /* Item costs are raw rupees; websiteBudget is entered in Lakhs, so it's
-     converted to rupees before being added to the raw-rupee item total —
-     otherwise the sum mixes units and the "L" label becomes meaningless. */
-  const totalCostWithWebsite =
-    (result?.totalTechnologyCost || 0) + (Number(websiteBudget) || 0) * 100000;
+  /* The server now includes the website budget in totalTechnologyCost (it is
+     charged in the P&L, not merely displayed), so this must NOT add it again
+     — doing so would double-count it on screen against what's billed. */
+  const totalCostWithWebsite = result?.totalTechnologyCost || 0;
 
   const extraKpi = { label: "Website Budget", value: `+${formatCurrency(Number(websiteBudget) * 100000)}` };
 
