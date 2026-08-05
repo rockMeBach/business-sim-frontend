@@ -10,10 +10,17 @@ import {
   YAxis,
 } from "recharts";
 
-const yTick = (v: number) => {
-  if (v === 0) return "0L";
-  return `${Math.round(v / 1e7)}Cr`;
-};
+import { formatCurrency, formatCurrencyShort, formatPercent } from "../../utils/format";
+
+// The /api/income payload stores PRE-SCALED display numbers with the unit
+// implied per field rather than raw rupees — e.g. netTurnover 4.85 means
+// ₹4.85 Cr while totalCosts 185.3 means ₹185.3 L. Scaling each field back to
+// rupees here lets every figure go through the one shared formatter, so the
+// statement no longer mixes "₹0.68 Cr" and "₹185.3 L" in the same column.
+const CR = 1e7;
+const L = 1e5;
+
+const yTick = formatCurrencyShort;
 
 export default function IncomeTab() {
   const [data, setData] = useState<any>(null);
@@ -38,50 +45,50 @@ export default function IncomeTab() {
 
   return (
     <>
-      {/* ✅ Stat Cards */}
+      {/* Stat Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div className="bg-green-50 border border-green-200 p-5 rounded-xl shadow-sm">
           <p className="text-slate-600 text-sm">Net Turnover</p>
           <h3 className="text-2xl font-bold mt-2 text-slate-900">
-            ₹{data.cards.netTurnover} Cr
+            {formatCurrency(data.cards.netTurnover * CR)}
           </h3>
           <span className="text-green-600 text-sm font-medium">
-            +{data.cards.netTurnoverChange}%
+            +{formatPercent(data.cards.netTurnoverChange)}
           </span>
         </div>
 
         <div className="bg-blue-50 border border-blue-200 p-5 rounded-xl shadow-sm">
           <p className="text-slate-600 text-sm">Gross Margin</p>
           <h3 className="text-2xl font-bold mt-2 text-slate-900">
-            {data.cards.grossMargin}%
+            {formatPercent(data.cards.grossMargin)}
           </h3>
           <span className="text-green-600 text-sm font-medium">
-            +{data.cards.grossMarginChange}%
+            +{formatPercent(data.cards.grossMarginChange)}
           </span>
         </div>
 
         <div className="bg-amber-50 border border-amber-200 p-5 rounded-xl shadow-sm">
           <p className="text-slate-600 text-sm">Total Costs</p>
           <h3 className="text-2xl font-bold mt-2 text-slate-900">
-            ₹{data.cards.totalCosts} L
+            {formatCurrency(data.cards.totalCosts * L)}
           </h3>
           <span className="text-red-500 text-sm font-medium">
-            {data.cards.totalCostsChange}%
+            {formatPercent(data.cards.totalCostsChange)}
           </span>
         </div>
 
         <div className="bg-emerald-50 border border-emerald-200 p-5 rounded-xl shadow-sm">
           <p className="text-slate-600 text-sm">Retained Profit</p>
           <h3 className="text-2xl font-bold mt-2 text-slate-900">
-            ₹{data.cards.retainedProfit} Cr
+            {formatCurrency(data.cards.retainedProfit * CR)}
           </h3>
           <span className="text-green-600 text-sm font-medium">
-            +{data.cards.retainedProfitChange}%
+            +{formatPercent(data.cards.retainedProfitChange)}
           </span>
         </div>
       </div>
 
-      {/* ✅ Chart Section */}
+      {/* Chart Section */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
         <h3 className="text-sm font-bold text-slate-900">
           Revenue & Profitability Trend
@@ -105,7 +112,7 @@ export default function IncomeTab() {
             />
             <Tooltip
               formatter={(value) =>
-                `₹${(Number(value) / 1e7).toFixed(2)} Cr`
+                formatCurrency(Number(value))
               }
             />
             <Line
@@ -126,7 +133,7 @@ export default function IncomeTab() {
         </ResponsiveContainer>
       </div>
 
-      {/* ✅ Income Statement */}
+      {/* Income Statement */}
       <div className="mt-6 bg-white rounded-xl border border-slate-200 shadow-sm p-4 md:p-5">
         <div className="flex items-center gap-2 mb-4">
           <div className="w-1 h-5 bg-blue-600 rounded" />
@@ -138,19 +145,19 @@ export default function IncomeTab() {
         <div className="space-y-1 text-sm md:text-lg">
           <div className="flex justify-between font-bold">
             <span>Net turnover</span>
-            <span>₹{data.incomeStatement.netTurnover} Cr</span>
+            <span>{formatCurrency(data.incomeStatement.netTurnover * CR)}</span>
           </div>
 
           <div className="flex justify-between text-slate-600">
             <span>Cost of sales</span>
             <span className="text-red-500 font-semibold">
-              ₹{data.incomeStatement.costOfSales} Cr
+              {formatCurrency(data.incomeStatement.costOfSales * CR)}
             </span>
           </div>
 
           <div className="flex justify-between bg-blue-50 border border-blue-200 rounded-xl px-4 py-2 font-bold text-blue-700">
             <span>Gross margin</span>
-            <span>₹{data.incomeStatement.grossMargin} Cr</span>
+            <span>{formatCurrency(data.incomeStatement.grossMargin * CR)}</span>
           </div>
 
           <div className="h-px bg-slate-200 my-2" />
@@ -170,7 +177,7 @@ export default function IncomeTab() {
             >
               <span className="pl-4">{key}</span>
               <span className="text-red-500 font-semibold">
-                ₹{data.incomeStatement[key]} L
+                {formatCurrency(data.incomeStatement[key] * L)}
               </span>
             </div>
           ))}
@@ -180,13 +187,13 @@ export default function IncomeTab() {
           <div className="flex justify-between font-bold">
             <span>Sum of costs</span>
             <span className="text-red-500">
-              ₹{data.incomeStatement.sumCosts} L
+              {formatCurrency(data.incomeStatement.sumCosts * L)}
             </span>
           </div>
 
           <div className="flex justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 font-bold text-emerald-700">
             <span>Retained profit</span>
-            <span>₹{data.incomeStatement.retainedProfit} Cr</span>
+            <span>{formatCurrency(data.incomeStatement.retainedProfit * CR)}</span>
           </div>
         </div>
       </div>

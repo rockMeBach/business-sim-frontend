@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import { Package, ShoppingCart, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { AreaChart, Area, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatNumber } from "../../utils/format";
 
 type InventoryView = "chart" | "table";
 
@@ -20,7 +21,7 @@ export default function InventoryTab() {
 
   return (
     <div className="space-y-4">
-      {/* ✅ Summary Cards */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
           <Package className="w-5 h-5 text-blue-600 mb-2" />
@@ -41,7 +42,7 @@ export default function InventoryTab() {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 mb-2" />
           <p className="text-4xl font-bold text-emerald-700">
-            {data.summary.fulfillment}%
+            {formatNumber(data.summary.fulfillment)}%
           </p>
           <p className="text-sm font-semibold text-slate-600">Fulfillment</p>
         </div>
@@ -74,7 +75,7 @@ export default function InventoryTab() {
               : "bg-white border border-slate-200 text-slate-600"
           }`}
         >
-          📊 Chart
+          Chart
         </button>
         <button
           onClick={() => setView("table")}
@@ -84,7 +85,7 @@ export default function InventoryTab() {
               : "bg-white border border-slate-200 text-slate-600"
           }`}
         >
-          📋 Table
+          Table
         </button>
       </div>
 

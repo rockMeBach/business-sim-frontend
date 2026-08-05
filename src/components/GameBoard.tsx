@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Trophy, HelpCircle } from 'lucide-react';
 import type { GameState } from '../types/game';
+import { formatNumber } from '../utils/format';
 import { ROUND_UNLOCKS } from '../data/categories';
 import DecisionPanel from './DecisionPanel';
 import Leaderboard from './Leaderboard';
@@ -131,7 +132,7 @@ export default function GameBoard({
               <div className="flex items-center gap-2 text-xs md:text-sm whitespace-nowrap">
                 <Trophy className="w-5 h-5 text-amber-500" />
                 <span className="font-semibold text-slate-900">
-                  {currentPlayer.score} pts
+                  {formatNumber(currentPlayer.score)} pts
                 </span>
               </div>
             </div>

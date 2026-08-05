@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { Laptop } from "lucide-react";
+import { formatCurrency, formatNumber } from "../../utils/format";
 
 interface TechnologySectionProps {
   round: number;
@@ -112,7 +114,7 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
   const totalCostWithWebsite =
     (result?.totalTechnologyCost || 0) + (Number(websiteBudget) || 0) * 100000;
 
-  const extraKpi = { label: "Website Budget", value: `+₹${websiteBudget} L` };
+  const extraKpi = { label: "Website Budget", value: `+${formatCurrency(Number(websiteBudget) * 100000)}` };
 
   /* ===== UI ===== */
   return (
@@ -156,7 +158,7 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
         {/* WEBSITE SLIDER */}
         <div className="bg-blue-50 border border-blue-200 p-6 rounded-xl">
           <label className="text-lg font-semibold text-blue-900 mb-2 block">
-            Website Development Budget: ₹{websiteBudget} Lakhs
+            Website Development Budget: {formatCurrency(Number(websiteBudget) * 100000)}
           </label>
           <input
             type="range"
@@ -167,8 +169,8 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
             className="w-full h-2 bg-blue-300 rounded-lg appearance-none cursor-pointer"
           />
           <div className="flex justify-between text-xs text-blue-700 mt-2">
-            <span>₹0 L</span>
-            <span>₹100 L</span>
+            <span>{formatCurrency(0)}</span>
+            <span>{formatCurrency(100 * 100000)}</span>
           </div>
         </div>
 
@@ -186,13 +188,13 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
         {result && (
           <ImpactCard
             title="Total Technology Cost"
-            icon="💻"
+            icon={<Laptop className="w-6 h-6 text-blue-600" />}
             cost={totalCostWithWebsite}
             kpis={[
-              { label: "Conversion", value: `+${result.kpis?.customerFacing?.conversion || 0}%` },
-              { label: "Basket Size", value: `+${result.kpis?.customerFacing?.basketSize || 0}%` },
-              { label: "Waste Reduction", value: `${result.kpis?.operations?.wasteReduction || 0}%` },
-              { label: "Decision Quality", value: `+${result.kpis?.operations?.decisionQuality || 0}%` },
+              { label: "Conversion", value: `+${formatNumber(result.kpis?.customerFacing?.conversion || 0)}%` },
+              { label: "Basket Size", value: `+${formatNumber(result.kpis?.customerFacing?.basketSize || 0)}%` },
+              { label: "Waste Reduction", value: `${formatNumber(result.kpis?.operations?.wasteReduction || 0)}%` },
+              { label: "Decision Quality", value: `+${formatNumber(result.kpis?.operations?.decisionQuality || 0)}%` },
               extraKpi
             ]}
           />
@@ -225,7 +227,7 @@ function TechOption({ label, checked, required, cost, impact, onToggle }: any) {
         <input type="checkbox" checked={checked} disabled={required} onChange={onToggle} />
         <div>
           <div className="font-semibold">{label}</div>
-          {cost && <div className="text-xs text-slate-600">Cost: ₹{Number(cost).toLocaleString()}</div>}
+          {cost && <div className="text-xs text-slate-600">Cost: {formatCurrency(Number(cost))}</div>}
           {impact && (
             <ul className="mt-1 text-xs text-green-700 list-disc ml-4">
               {impact.map((i: string) => (
@@ -243,13 +245,13 @@ function ImpactCard({ title, icon, cost, kpis }: any) {
   return (
     <div className="rounded-2xl border bg-white p-6 shadow-md">
       <div className="flex items-center gap-4 mb-4">
-        <div className="h-12 w-12 rounded-2xl bg-blue-100 flex items-center justify-center text-2xl">
+        <div className="h-12 w-12 rounded-2xl bg-blue-100 flex items-center justify-center">
           {icon}
         </div>
         <h4 className="font-semibold">{title}</h4>
       </div>
 
-      <div className="text-3xl font-bold mb-4">₹{Math.round(cost).toLocaleString()}</div>
+      <div className="text-3xl font-bold mb-4">{formatCurrency(cost)}</div>
 
       <div className="grid grid-cols-2 gap-2">
         {kpis.map((k: any) => (

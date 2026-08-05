@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { Users, Award, DollarSign, } from "lucide-react";
 import { getHRData } from "../../api/hrApi";
+import { formatCurrency } from "../../utils/format";
 import EmployeeCard from "../EmployeeCard";
 import Slider from "../Slider";
 
@@ -77,7 +78,7 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
     </div>
     <div>
       <p className="text-xs text-green-600 font-medium">Total HR Cost</p>
-      <p className="text-lg font-bold text-green-900">₹{(totalHRCost / 100000).toFixed(1)}L / month</p>
+      <p className="text-lg font-bold text-green-900">{formatCurrency(totalHRCost)} / month</p>
     </div>
   </div>
 

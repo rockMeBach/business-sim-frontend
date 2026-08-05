@@ -9,6 +9,7 @@ import RoundsStrip from "../components/RoundStrip";
 import { HelpCircle, Trophy } from "lucide-react";
 import CategorySummary from "../components/CategorySummary";
 import { useGameRound } from "../hooks/useGameRound";
+import { formatMultiplier, formatNumber } from "../utils/format";
 
 
 // ---------------- TYPES ----------------
@@ -67,12 +68,14 @@ export default function AnalysisPage() {
   // for the CURRENT category+segment. Starts false on every new selection so
   // the mock placeholder never gets mistaken for a real, scored result.
   const [isRealMarketData, setIsRealMarketData] = useState(false);
-  // null = no manual pick yet, follow the default below. The round you're
-  // CURRENTLY deciding (currentRound) never has a computed result — only
-  // rounds that have finished do — so default to the last completed one
-  // instead of silently showing an always-empty currentRound.
+  // The round you're CURRENTLY deciding never has a computed result — scoring
+  // only runs once a round closes — so analysis covers completed rounds only.
+  // When nothing has been scored yet (still in round 1) there is no round to
+  // view at all, and the page renders an empty state instead of a selector.
+  const lastCompletedRound = currentRound - 1;
+  const hasCompletedRound = lastCompletedRound >= 1;
   const [roundOverride, setRoundOverride] = useState<number | null>(null);
-  const viewingRound = roundOverride ?? Math.max(1, currentRound - 1);
+  const viewingRound = roundOverride ?? lastCompletedRound;
 
   // Derived directly from the URL + loaded categories on every render —
   // deliberately NOT separate useState synced via an effect. That indirect
@@ -118,7 +121,10 @@ export default function AnalysisPage() {
     // the sidebar highlighted the new category, but the content pane kept
     // showing the last-viewed segment's numbers since this effect never
     // even ran for a category-only URL.
-    if (!activeCategory || !activeSegment) {
+    // Nothing has been scored yet (still in round 1) — there is no completed
+    // round to analyse, so don't fetch at all. Fetching here would 404 on
+    // my-result and quietly fall through to the mock placeholder data.
+    if (!activeCategory || !activeSegment || !hasCompletedRound) {
       setAnalysisData(null);
       setIsRealMarketData(false);
       return;
@@ -214,7 +220,7 @@ export default function AnalysisPage() {
     loadAnalysis();
 
     return () => { cancelled = true; };
-  }, [activeCategory?._id, activeSegment, viewingRound]);
+  }, [activeCategory?._id, activeSegment, viewingRound, hasCompletedRound]);
 
   return (
     <div className="min-h-screen bg-slate-50 ">
@@ -235,18 +241,24 @@ export default function AnalysisPage() {
             </div>
 
             <div className="flex items-center gap-4 flex-wrap">
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                Viewing analysis for:
-                <select
-                  value={viewingRound}
-                  onChange={(e) => setRoundOverride(Number(e.target.value))}
-                  className="border border-slate-300 rounded-md px-2 py-1.5 text-sm font-medium text-slate-900 bg-white"
-                >
-                  {Array.from({ length: currentRound }, (_, i) => i + 1).map((r) => (
-                    <option key={r} value={r}>Round {r}{r === currentRound ? " (in progress)" : ""}</option>
-                  ))}
-                </select>
-              </label>
+              {hasCompletedRound ? (
+                <label className="flex items-center gap-2 text-sm text-slate-600">
+                  Viewing analysis for:
+                  <select
+                    value={viewingRound}
+                    onChange={(e) => setRoundOverride(Number(e.target.value))}
+                    className="border border-slate-300 rounded-md px-2 py-1.5 text-sm font-medium text-slate-900 bg-white"
+                  >
+                    {Array.from({ length: lastCompletedRound }, (_, i) => i + 1).map((r) => (
+                      <option key={r} value={r}>Round {r}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className="text-sm text-slate-500">
+                  Analysis unlocks once Round 1 is scored
+                </span>
+              )}
 
               <button
                 onClick={() => {}}
@@ -360,10 +372,10 @@ export default function AnalysisPage() {
 
               {/* KPI ROW */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-                <Card label="Core Score" value={analysisData.coreScore.toFixed(1)} color="blue" />
-                <Card label="Multiplier" value={`×${analysisData.multiplierOnCoreScore.toFixed(2)}`} color="emerald" />
-                <Card label="Total Score" value={(analysisData.totalScore ?? analysisData.finalScore)?.toLocaleString() || "0"} color="amber" />
-                <Card label="Market Share" value={`${analysisData.market?.marketShare?.toFixed(1) || 0}%`} color="violet" />
+                <Card label="Core Score" value={formatNumber(analysisData.coreScore)} color="blue" />
+                <Card label="Multiplier" value={formatMultiplier(analysisData.multiplierOnCoreScore)} color="emerald" />
+                <Card label="Total Score" value={formatNumber(analysisData.totalScore ?? analysisData.finalScore ?? 0)} color="amber" />
+                <Card label="Market Share" value={`${formatNumber(analysisData.market?.marketShare ?? 0)}%`} color="violet" />
               </div>
 
               {/* BREAKDOWN BARS */}
@@ -395,7 +407,7 @@ export default function AnalysisPage() {
       <h3 className="text-base md:text-lg font-semibold text-slate-900">Multipliers on Core Score</h3>
       <p className="text-xs text-slate-500 mt-1">Every decision affects demand — grouped by category</p>
     </div>
-    <span className="text-emerald-600 font-bold text-lg md:text-xl whitespace-nowrap">×{analysisData.multiplierOnCoreScore}</span>
+    <span className="text-emerald-600 font-bold text-lg md:text-xl whitespace-nowrap">{formatMultiplier(analysisData.multiplierOnCoreScore)}</span>
   </div>
 
   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -417,7 +429,7 @@ export default function AnalysisPage() {
             className={`ml-2 text-xs md:text-sm font-bold px-2 md:px-3 py-1 rounded-lg whitespace-nowrap
             ${positive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}
           >
-            ×{val.toFixed(2)}
+            {formatMultiplier(val)}
           </span>
         </div>
       );
@@ -430,7 +442,7 @@ export default function AnalysisPage() {
       <p className="text-sm font-semibold text-slate-900">Your Total Score</p>
     </div>
     <span className="text-2xl font-bold text-blue-600">
-      {(analysisData.totalScore ?? analysisData.finalScore ?? 0).toLocaleString('en-IN')}
+      {formatNumber(analysisData.totalScore ?? analysisData.finalScore ?? 0)}
     </span>
   </div>
 </div>
@@ -445,24 +457,25 @@ export default function AnalysisPage() {
       <h2 className="text-base md:text-lg font-bold text-slate-900 mb-1">Competitive Landscape</h2>
       <p className="text-xs text-slate-500 mb-4">Score comparison — all companies in this segment</p>
 
-      <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 mb-4 text-xs text-amber-700">
-        Competitor names hidden — invest in Market Analysis to reveal.
-      </div>
-
       <div className="space-y-3">
         {analysisData.competitors?.map((c, i) => {
           const max = Math.max(...analysisData.competitors!.map(x => x.score));
           const pct = (c.score / max) * 100;
-          const isYou = c.isYou ?? c.name.toLowerCase().includes("you");
+          // Names are the players' real usernames now, so the old
+          // name-contains-"you" heuristic would misfire on anyone called
+          // e.g. "youssef" — trust the server's explicit flag only.
+          const isYou = c.isYou === true;
 
           return (
             <div key={i}>
               <div className="flex justify-between text-xs md:text-sm mb-1">
                 <span className={`${isYou ? "font-semibold text-blue-600" : "text-slate-600"} truncate`}>
-                  {c.name}
+                  {/* Guard against a name that is already "You" (older
+                      anonymized payloads) rendering as "You (You)". */}
+                  {c.name}{isYou && c.name.toLowerCase() !== "you" ? " (You)" : ""}
                 </span>
                 <span className={`${isYou ? "font-bold text-blue-600" : "font-semibold"} whitespace-nowrap ml-2`}>
-                  {c.score.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                  {formatNumber(c.score)}
                 </span>
               </div>
 
@@ -480,7 +493,7 @@ export default function AnalysisPage() {
       <div className="mt-4 pt-3 border-t text-xs md:text-sm flex justify-between font-semibold">
         <span>Total segment score</span>
         <span className="whitespace-nowrap ml-2">
-          {analysisData.competitors?.reduce((a, b) => a + b.score, 0).toLocaleString('en-IN')}
+          {formatNumber(analysisData.competitors?.reduce((a, b) => a + b.score, 0) ?? 0)}
         </span>
       </div>
     </div>
@@ -510,7 +523,7 @@ export default function AnalysisPage() {
 
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-2xl md:text-3xl font-bold text-blue-600">
-                  {analysisData.market.marketShare.toFixed(1)}%
+                  {formatNumber(analysisData.market.marketShare)}%
                 </span>
                 <span className="text-xs text-slate-400">share</span>
               </div>
@@ -520,15 +533,15 @@ export default function AnalysisPage() {
           <div className="divide-y mt-4 text-xs md:text-sm">
             <div className="flex justify-between py-2">
               <span>Total segment size</span>
-              <span className="font-semibold whitespace-nowrap ml-2">{analysisData.market.totalMarketSize.toLocaleString('en-IN')}</span>
+              <span className="font-semibold whitespace-nowrap ml-2">{formatNumber(analysisData.market.totalMarketSize)}</span>
             </div>
             <div className="flex justify-between py-2">
               <span>Your sales</span>
-              <span className="font-semibold text-blue-600 whitespace-nowrap ml-2">{analysisData.market.yourSales.toLocaleString('en-IN')}</span>
+              <span className="font-semibold text-blue-600 whitespace-nowrap ml-2">{formatNumber(analysisData.market.yourSales)}</span>
             </div>
             <div className="flex justify-between py-2">
               <span>Wasted demand (stockouts)</span>
-              <span className="font-semibold text-red-600 whitespace-nowrap ml-2">{(analysisData.market.wastedDemand ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+              <span className="font-semibold text-red-600 whitespace-nowrap ml-2">{formatNumber(analysisData.market.wastedDemand ?? 0)}</span>
             </div>
           </div>
         </>

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatCurrency } from "../utils/format";
 export default function RDInvestmentSlider({ value, onChange }: any) {
   return (
     <div className="bg-white border rounded-2xl p-5">
@@ -15,7 +16,7 @@ export default function RDInvestmentSlider({ value, onChange }: any) {
       />
 
       <div className="text-sm mt-2">
-        Invested this round: ₹{(value / 100000).toFixed(1)} L
+        Invested this round: {formatCurrency(value)}
       </div>
     </div>
   );

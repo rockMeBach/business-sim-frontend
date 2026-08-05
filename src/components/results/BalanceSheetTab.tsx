@@ -4,11 +4,9 @@ import axios from "axios";
 import { Building2, CreditCard, Landmark, ShieldCheck } from "lucide-react";
 import { Pie, PieChart, ResponsiveContainer, Cell, Tooltip } from "recharts";
 
-const fmt = (v: number) => {
-  if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)} Cr`;
-  if (Math.abs(v) >= 1e5) return `₹${(v / 1e5).toFixed(2)} L`;
-  return `₹${Math.round(v).toLocaleString("en-IN")}`;
-};
+import { formatCurrency, formatNumber } from "../../utils/format";
+
+const fmt = formatCurrency;
 
 export default function BalanceSheetTab() {
   const [data, setData] = useState<any>(null);
@@ -32,7 +30,7 @@ export default function BalanceSheetTab() {
 
   return (
     <div className="space-y-4">
-      {/* ✅ Summary Cards */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
           <Building2 className="w-5 h-5 text-blue-600 mb-2" />
@@ -61,13 +59,13 @@ export default function BalanceSheetTab() {
         <div className="bg-red-50 border border-red-200 rounded-xl p-4">
           <ShieldCheck className="w-5 h-5 text-red-500 mb-2" />
           <p className="text-3xl font-bold text-red-600">
-            {data.summary.solvency}%
+            {formatNumber(data.summary.solvency)}%
           </p>
           <p className="text-sm font-semibold text-slate-600">Solvency</p>
         </div>
       </div>
 
-      {/* ✅ Balance Sheet Table */}
+      {/* Balance Sheet Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 md:p-5">
         <h3 className="text-2xl font-bold text-slate-900 mb-4">
           Balance Sheet — {data.round}
@@ -144,7 +142,7 @@ export default function BalanceSheetTab() {
         </div>
       </div>
 
-      {/* ✅ Funding Pie Chart */}
+      {/* Funding Pie Chart */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 md:p-5">
         <h3 className="text-2xl font-bold mb-2">Funding Structure</h3>
 
@@ -184,7 +182,7 @@ export default function BalanceSheetTab() {
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 mt-4">
           <div className="flex justify-between text-xl font-bold text-blue-700">
             <span>Solvency</span>
-            <span>{data.summary.solvency}%</span>
+            <span>{formatNumber(data.summary.solvency)}%</span>
           </div>
           <div className="mt-2 h-5 bg-blue-200 rounded-full overflow-hidden">
             <div

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { formatCurrency, formatNumber, formatRupees } from "../../utils/format";
 
 export default function SourcingSection({ round, onComplete }: any) {
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -95,7 +96,7 @@ export default function SourcingSection({ round, onComplete }: any) {
         <div className="flex-1 space-y-2 md:space-y-3 text-xs md:text-sm w-full">
           <DetailRow
             label="Costs for distribution"
-            value={`₹${Number(s.costPerUnit).toLocaleString()} / unit`}
+            value={`${formatRupees(Number(s.costPerUnit))} / unit`}
           />
           <DetailRow
             label="Delivery time"
@@ -103,11 +104,11 @@ export default function SourcingSection({ round, onComplete }: any) {
           />
           <DetailRow
             label="Turnover bonus"
-            value={`${s.turnoverBonusPercent}%`}
+            value={`${formatNumber(s.turnoverBonusPercent)}%`}
           />
           <DetailRow
             label="Bonus rewarded after turnover"
-            value={`₹${(Number(s.bonusThreshold) / 100000).toLocaleString()} L`}
+            value={formatCurrency(Number(s.bonusThreshold))}
           />
           <DetailRow
             label="Reliability"

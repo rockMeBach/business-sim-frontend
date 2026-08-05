@@ -1,5 +1,6 @@
-import { TrendingUp, DollarSign, CreditCard } from 'lucide-react';
+import { TrendingUp, IndianRupee, CreditCard } from 'lucide-react';
 import type { Player } from '../../types/game';
+import { formatCurrency as formatMoney } from '../../utils/format';
 
 interface FinancialsTabProps {
   player: Player;
@@ -46,10 +47,9 @@ export default function FinancialsTab({ player, round }: FinancialsTabProps) {
   const financingCashFlow = totalAssets * 0.3;
   const netCashFlow = operatingCashFlow + investingCashFlow + financingCashFlow;
 
-  const formatCurrency = (amount: number) => {
-    const crores = amount / 10000000;
-    return `₹${crores.toFixed(2)} Cr`;
-  };
+  // Delegates to the shared formatter so this tab reads in the same units as
+  // the rest of the app (lakhs, switching to crores past ₹1 Cr).
+  const formatCurrency = formatMoney;
 
   return (
     <div className="space-y-6">
@@ -60,7 +60,7 @@ export default function FinancialsTab({ player, round }: FinancialsTabProps) {
 
       <div className="grid md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 border border-green-200">
-          <DollarSign className="w-8 h-8 text-green-600 mb-2" />
+          <IndianRupee className="w-8 h-8 text-green-600 mb-2" />
           <div className="text-2xl font-bold text-green-700">{formatCurrency(monthlyRevenue)}</div>
           <div className="text-xs text-green-600 font-medium">Monthly Revenue</div>
         </div>

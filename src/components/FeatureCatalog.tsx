@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatCurrency } from "../utils/format";
 
 export default function FeatureCatalog({
   features,
@@ -52,7 +53,7 @@ export default function FeatureCatalog({
                 </h4>
 
                 <span className="text-sm font-medium text-slate-700">
-                  ₹{(f.cost / 100000).toFixed(1)} L
+                  {formatCurrency(f.cost)}
                 </span>
               </div>
 

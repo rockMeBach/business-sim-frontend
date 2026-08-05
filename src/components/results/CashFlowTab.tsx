@@ -11,18 +11,10 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-const axisFmt = (v: number) => {
-  if (v >= 1e7) return `${(v / 1e7).toFixed(0)}Cr`;
-  return `${(v / 1e5).toFixed(0)}L`;
-};
+import { formatCurrency, formatCurrencyShort } from "../../utils/format";
 
-const fmt = (v: number) => {
-  const abs = Math.abs(v);
-  const sign = v < 0 ? "-" : "";
-  if (abs >= 1e7) return `₹${sign}${(abs / 1e7).toFixed(2)} Cr`;
-  if (abs >= 1e5) return `₹${sign}${(abs / 1e5).toFixed(2)} L`;
-  return `₹${sign}${abs.toLocaleString("en-IN")}`;
-};
+const axisFmt = formatCurrencyShort;
+const fmt = formatCurrency;
 
 export default function CashFlowTab() {
   const [data, setData] = useState<any>(null);
@@ -46,7 +38,7 @@ export default function CashFlowTab() {
 
   return (
     <div className="space-y-5">
-      {/* ✅ Summary Cards */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
           <TrendingUp className="w-5 h-5 text-emerald-600 mb-2" />
@@ -85,7 +77,7 @@ export default function CashFlowTab() {
         </div>
       </div>
 
-      {/* ✅ Chart Section */}
+      {/* Chart Section */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
         <h3 className="text-2xl font-bold text-slate-900 mb-3">
           Cash Flow Trend
@@ -113,7 +105,7 @@ export default function CashFlowTab() {
         </ResponsiveContainer>
       </div>
 
-      {/* ✅ Net Cash Flow Highlight */}
+      {/* Net Cash Flow Highlight */}
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-end justify-between gap-4">
         <div>
           <p className="text-blue-500 font-semibold text-sm">

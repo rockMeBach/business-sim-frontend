@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { formatCurrency } from "../../utils/format";
 
 interface MarketingSectionProps {
   round: number;
@@ -8,6 +9,26 @@ interface MarketingSectionProps {
 }
 
 const STORAGE_KEY = "step8_marketing_state";
+
+// Google/Facebook ads are budget sliders: the player picks the spend, so the
+// cost charged IS the slider value. The config's `cost` (25,000 / 20,000) is a
+// per-unit spend step used by the scoring engine, NOT a flat charge — reading
+// it as one is why the card showed "Cost: 25,000" while the slider still read
+// 10,000, and why the total silently changed the moment the slider was moved.
+// The backend (stepEight.controller) already charges `budget`, so this brings
+// the UI in line with what actually gets billed.
+const SLIDER_KEYS = new Set(["googleAds", "facebookAds"]);
+const DEFAULT_MIN_BUDGET = 10000;
+const DEFAULT_MAX_BUDGET = 500000;
+
+// Budget sliders move in flat ₹10,000 notches so every stop lands on a round
+// number the player would actually pick — ₹0.10 L, ₹0.20 L, ₹0.30 L and so on.
+// The step used to be derived as (max - min) / 20, which works out to ₹24,500
+// and produced arbitrary-looking values like ₹0.34 L.
+const DEFAULT_BUDGET_STEP = 10000;
+
+const isSliderChannel = (key: string, conf: any) =>
+  SLIDER_KEYS.has(key) || conf?.minBudget !== undefined;
 
 export default function MarketingSection({ round, onComplete }: MarketingSectionProps) {
   const [config, setConfig] = useState<any>(null);
@@ -21,20 +42,19 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
     const sumSection = (sectionName: 'acquisition'|'retention'|'partnerships') =>
       Object.entries(s[sectionName] || {}).reduce((acc: number, [key, item]: any) => {
         if (!item?.enabled) return acc;
-        if (typeof item?.budget === 'number') {
-          console.log(`Adding ${sectionName}.${key} budget:`, item.budget);
-          return acc + item.budget;
-        }
         const conf = cfg?.[sectionName]?.[key] || {};
-        if (typeof conf.cost === 'number') {
-          console.log(`Adding ${sectionName}.${key} cost:`, conf.cost);
-          return acc + conf.cost;
+
+        // Slider channels are charged at whatever the player set the budget
+        // to — never the config's per-unit `cost`, which would disagree with
+        // the slider the user is looking at (and with the backend).
+        if (isSliderChannel(key, conf)) {
+          return acc + (typeof item.budget === 'number' ? item.budget : DEFAULT_MIN_BUDGET);
         }
+        if (typeof item?.budget === 'number') return acc + item.budget;
+        if (typeof conf.cost === 'number') return acc + conf.cost;
         return acc;
       }, 0);
-    const total = sumSection('acquisition') + sumSection('retention') + sumSection('partnerships');
-    console.log("Total cost computed:", total);
-    return total;
+    return sumSection('acquisition') + sumSection('retention') + sumSection('partnerships');
   };
 
   useEffect(() => {
@@ -72,9 +92,11 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
         const buildSectionDefaults = (sectionConfig: any) => {
           const defaults: any = {};
           Object.entries(sectionConfig || {}).forEach(([key, val]: any) => {
-            if (!val) return; 
-            if (val.minBudget !== undefined) {
-              defaults[key] = { enabled: false, budget: val.minBudget };
+            if (!val) return;
+            // Seed slider channels with their starting budget so the charged
+            // amount matches the slider before it's ever dragged.
+            if (isSliderChannel(key, val)) {
+              defaults[key] = { enabled: false, budget: val.minBudget ?? DEFAULT_MIN_BUDGET };
             } else if (val.minPercent !== undefined) {
               defaults[key] = { enabled: false, percent: val.minPercent };
             } else if (val.minCost !== undefined) {
@@ -103,7 +125,15 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
               const saved = parsed[sectionName] || {};
               const merged: any = {};
               Object.keys(base).forEach(key => {
-                merged[key] = saved[key] ? { ...base[key], ...saved[key] } : base[key];
+                const entry = saved[key] ? { ...base[key], ...saved[key] } : base[key];
+                // Budgets stored before the slider used round notches can sit
+                // off the step grid (e.g. 34,500). Snap them on load, or the
+                // slider would jump to the nearest notch while the Cost label
+                // kept showing the old off-grid figure.
+                if (typeof entry.budget === 'number') {
+                  entry.budget = Math.round(entry.budget / DEFAULT_BUDGET_STEP) * DEFAULT_BUDGET_STEP;
+                }
+                merged[key] = entry;
               });
               return merged;
             };
@@ -188,11 +218,9 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
               firstOrderDiscount: "Critical conversion driver",
             };
 
-            const isSlider = (key === "googleAds" || key === "facebookAds") || val.minBudget !== undefined;
-            
-            if (isSlider) {
-              const minBudget = val.minBudget ?? 10000;
-              const maxBudget = val.maxBudget ?? 500000;
+            if (isSliderChannel(key, val)) {
+              const minBudget = val.minBudget ?? DEFAULT_MIN_BUDGET;
+              const maxBudget = val.maxBudget ?? DEFAULT_MAX_BUDGET;
               return (
                 <BudgetOption
                   key={key}
@@ -201,7 +229,7 @@ export default function MarketingSection({ round, onComplete }: MarketingSection
                   data={dataObj}
                   min={minBudget}
                   max={maxBudget}
-                  cost={val.cost}
+                  step={val.budgetStep ?? DEFAULT_BUDGET_STEP}
                   accent="violet"
                   onToggle={() => toggle(state, setState, "acquisition", key)}
                   onChange={(v:number)=>update(state,setState,"acquisition",key,"budget",v)}
@@ -369,11 +397,20 @@ function Section({ title, children, accent = 'violet' }: any) {
   );
 }
 
-function BudgetOption({ label, desc, data, min, max, cost, accent = 'violet', onToggle, onChange }: any) {
+function BudgetOption({ label, desc, data, min, max, step, accent = 'violet', onToggle, onChange }: any) {
+  const stepValue = step ?? DEFAULT_BUDGET_STEP;
   const minValue = min ?? 0;
-  const maxValue = max ?? minValue;
+  // Snap the top of the range onto the step grid so the final notch is
+  // reachable — otherwise a max that isn't a whole number of steps above min
+  // can never be selected.
+  const rawMax = max ?? minValue;
+  const maxValue = rawMax > minValue
+    ? minValue + Math.round((rawMax - minValue) / stepValue) * stepValue
+    : minValue;
   const value = data?.budget ?? minValue;
-  const costValue = cost ?? 0;
+  // The budget the player picked IS the cost — so this figure moves with the
+  // slider instead of sitting on a static config number.
+  const costValue = value;
   const styles = ACCENTS[accent] || ACCENTS.violet;
 
   return (
@@ -386,7 +423,7 @@ function BudgetOption({ label, desc, data, min, max, cost, accent = 'violet', on
       <p className="text-xs text-slate-600">{desc}</p>
 
       <div className="text-sm font-semibold text-slate-800">
-        Cost: ₹{(costValue / 100000).toFixed(2)} L
+        Cost: {formatCurrency(costValue)}
       </div>
       {data?.enabled && (
         <div className="mt-2 space-y-1">
@@ -394,16 +431,16 @@ function BudgetOption({ label, desc, data, min, max, cost, accent = 'violet', on
             type="range"
             min={minValue}
             max={maxValue}
-            step={Math.max(1, Math.floor((maxValue - minValue) / 20))}
+            step={stepValue}
             value={value}
             onChange={(e) => onChange(+e.target.value)}
             className={`w-full ${styles.range}`}
           />
 
           <div className="text-xs text-slate-600 flex justify-between">
-            <span>₹{minValue.toLocaleString()}</span>
-            <span>₹{value.toLocaleString()}</span>
-            <span>₹{maxValue.toLocaleString()}</span>
+            <span>{formatCurrency(minValue)}</span>
+            <span className="font-semibold">{formatCurrency(value)}</span>
+            <span>{formatCurrency(maxValue)}</span>
           </div>
         </div>
       )}
@@ -421,7 +458,7 @@ function Checkbox({ label, checked, cost, accent = 'violet', onToggle }: any) {
         <span className="font-medium">{label}</span>
       </div>
       <div className="text-sm font-semibold text-slate-800">
-        Cost: ₹{(costValue / 100000).toFixed(2)} L
+        Cost: {formatCurrency(costValue)}
       </div>
     </label>
   );
@@ -431,9 +468,6 @@ function ImpactCard({ impact, fallbackTotalCost }: any) {
   return (
     <div className="rounded-xl md:rounded-2xl border border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 via-white to-violet-50 p-4 md:p-6 shadow-md">
       <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
-        <div className="h-10 w-10 md:h-12 md:w-12 rounded-xl md:rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white flex items-center justify-center text-xl md:text-2xl">
-          📣
-        </div>
         <div>
           <h4 className="font-semibold text-sm md:text-base">Impact Summary</h4>
           <p className="text-xs text-slate-500">Monthly impact</p>
@@ -444,7 +478,7 @@ function ImpactCard({ impact, fallbackTotalCost }: any) {
           const total = (fallbackTotalCost && fallbackTotalCost > 0)
             ? fallbackTotalCost
             : (impact?.totalCost ?? 0);
-          return `₹${(total / 100000).toFixed(2)} L / month`;
+          return `${formatCurrency(total)} / month`;
         })()}
       </div>
     </div>

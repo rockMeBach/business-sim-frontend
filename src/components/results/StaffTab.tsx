@@ -31,7 +31,7 @@ export default function StaffTab() {
         External staff: 2× expensive, 30% less efficient.
       </div>
 
-      {/* ✅ Summary Cards */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
           <Users className="w-5 h-5 text-blue-600 mb-2" />
@@ -66,7 +66,7 @@ export default function StaffTab() {
         </div>
       </div>
 
-      {/* ✅ Workforce Chart */}
+      {/* Workforce Chart */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
         <h3 className="text-2xl font-bold text-slate-900 mb-2">Workforce</h3>
 
@@ -84,7 +84,7 @@ export default function StaffTab() {
         </ResponsiveContainer>
       </div>
 
-      {/* ✅ Key Indicators */}
+      {/* Key Indicators */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
         <h3 className="text-2xl font-bold text-slate-900 mb-2">
           Key Indicators

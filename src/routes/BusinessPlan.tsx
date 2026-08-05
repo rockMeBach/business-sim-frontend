@@ -86,7 +86,7 @@ const normalizeRevenueStreams = (raw: any): RevenueStream[] | null => {
       id,
       label: toTitle(id),
       desc: "",
-      icon: "💰",
+      icon: "",
     }));
   }
   return null;

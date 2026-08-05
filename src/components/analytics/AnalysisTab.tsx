@@ -1,5 +1,6 @@
 import { TrendingUp, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 import type { Player } from '../../types/game';
+import { formatCurrency } from '../../utils/format';
 
 interface AnalysisTabProps {
   player: Player;
@@ -9,12 +10,6 @@ interface AnalysisTabProps {
 
 type SegmentKey = 'premium' | 'standard' | 'basic' | 'discount';
 const SEGMENT_KEYS: SegmentKey[] = ['premium', 'standard', 'basic', 'discount'];
-
-const formatCurrency = (amount: number) => {
-  const crores = amount / 10000000;
-  if (Math.abs(crores) >= 1) return `₹${crores.toFixed(2)} Cr`;
-  return `₹${(amount / 100000).toFixed(2)} L`;
-};
 
 export default function AnalysisTab({ player, round, allPlayers }: AnalysisTabProps) {
   const avgScore = allPlayers.reduce((sum, p) => sum + p.score, 0) / allPlayers.length;

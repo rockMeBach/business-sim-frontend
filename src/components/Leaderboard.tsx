@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trophy, Medal, ChevronRight, Crown, BarChart3, DollarSign, TrendingUp, HelpCircle } from 'lucide-react';
 import type { Player } from '../types/game';
+import { formatNumber } from '../utils/format';
 import AnalysisTab from './analytics/AnalysisTab';
 import FinancialsTab from './analytics/FinancialsTab';
 import PerformanceTab from './analytics/PerformanceTab';
@@ -116,7 +117,7 @@ export default function Leaderboard({ players, currentRound, onNextRound, onStar
             >
               {sortedPlayers.map((player) => (
                 <option key={player.id} value={player.id}>
-                  {player.name} - {player.company} ({player.score} points)
+                  {player.name} - {player.company} ({formatNumber(player.score)} points)
                 </option>
               ))}
             </select>
@@ -163,7 +164,7 @@ export default function Leaderboard({ players, currentRound, onNextRound, onStar
                     </div>
 
                     <div className="text-right flex-shrink-0">
-                      <div className="text-lg md:text-2xl font-bold text-slate-900">{player.score}</div>
+                      <div className="text-lg md:text-2xl font-bold text-slate-900">{formatNumber(player.score)}</div>
                       <div className="text-xs md:text-sm text-slate-600">points</div>
                     </div>
 

@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { Truck, Settings, Handshake, Scale } from "lucide-react";
+import { formatCurrency, formatNumber } from "../../utils/format";
 
 interface DeliverySectionProps {
   round: number;
@@ -187,20 +189,6 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
 
         {ownFleet && (
           <div className="bg-slate-50 p-4 rounded-xl space-y-4">
-            <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg">
-              <p className="text-sm font-medium text-blue-900 mb-2">ℹ️ Current Fleet Status (All Players):</p>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="bg-white p-2 rounded">
-                  <span className="text-slate-600">Total Riders:</span>
-                  <span className="font-bold ml-2 text-blue-600">{currentRiders}</span>
-                </div>
-                <div className="bg-white p-2 rounded">
-                  <span className="text-slate-600">Total Bikes:</span>
-                  <span className="font-bold ml-2 text-blue-600">{currentBikes}</span>
-                </div>
-              </div>
-            </div>
-
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium block mb-2">Riders per City</label>
@@ -265,7 +253,7 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
               />
               <div className="mt-2 bg-amber-50 border border-amber-200 p-3 rounded-lg">
                 <p className="text-xs md:text-sm text-amber-900 leading-relaxed">
-                  ℹ️ One bike can be used by many riders since the riders will be working in 8 hours shift. So technically, a bike can be used by 3 bikers at 8 hour shift each. Also, keep in mind that some bikes may not be available since they might be in servicing. Also, some bikers will leave the organization at the end of the month. You can increase/reduce the bikers easily. But if you are trying to reduce a bike, it will take 2 rounds.
+                  One bike can be used by many riders since the riders will be working in 8 hours shift. So technically, a bike can be used by 3 bikers at 8 hour shift each. Also, keep in mind that some bikes may not be available since they might be in servicing. Also, some bikers will leave the organization at the end of the month. You can increase/reduce the bikers easily. But if you are trying to reduce a bike, it will take 2 rounds.
                 </p>
               </div>
             </div>
@@ -274,7 +262,7 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
 
         <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl">
           <p className="text-sm text-blue-800">
-            ℹ️ <strong>Third-Party Delivery:</strong> Will be automatically used if demand exceeds your fleet capacity. No manual selection needed.
+            <strong>Third-Party Delivery:</strong> Will be automatically used if demand exceeds your fleet capacity. No manual selection needed.
           </p>
         </div>
 
@@ -295,7 +283,7 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
       </div>
       <div className="space-y-4">
         {impact?.deliveryFleet && (
-          <ImpactCard title="Delivery Fleet Impact" icon="🚚" data={impact.deliveryFleet} />
+          <ImpactCard title="Delivery Fleet Impact" icon={<Truck className="w-5 h-5" />} data={impact.deliveryFleet} />
         )}
 
         {ownFleet && impact?.bikeRiderOptimization && impact.bikeRiderOptimization.band !== "n/a" && (
@@ -305,31 +293,31 @@ export default function DeliverySection({ round, onComplete }: DeliverySectionPr
         {thirdParty && impact?.thirdPartyDelivery && (
           <div className="rounded-2xl border bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm">
             <div className="flex items-center gap-3 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
-                🤝
+              <div className="h-10 w-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                <Handshake className="w-5 h-5" />
               </div>
               <h4 className="font-semibold">Third-Party Delivery (Auto)</h4>
             </div>
             <div className="space-y-2 text-sm text-slate-700">
               <p>
-                <strong>Monthly Cost:</strong> ₹{(impact.thirdPartyDelivery.cost / 100000).toFixed(2)} L
+                <strong>Monthly Cost:</strong> {formatCurrency(impact.thirdPartyDelivery.cost)}
               </p>
               <p className="text-xs text-amber-700 bg-amber-50 p-2 rounded">
-                ℹ️ Automatically activated because demand exceeds fleet capacity
+                Automatically activated because demand exceeds fleet capacity
               </p>
             </div>
           </div>
         )}
 
         {impact?.logisticsOptimization && (
-          <ImpactCard title="Logistics Optimization Impact" icon="⚙️" data={impact.logisticsOptimization} />
+          <ImpactCard title="Logistics Optimization Impact" icon={<Settings className="w-5 h-5" />} data={impact.logisticsOptimization} />
         )}
 
         {impact?.totalCost !== undefined && (
           <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 p-5 text-white shadow-lg">
             <div className="text-sm opacity-90">Total Monthly Cost</div>
             <div className="text-3xl font-bold">
-              ₹{(impact.totalCost / 100000).toFixed(2)} L
+              {formatCurrency(impact.totalCost)}
             </div>
           </div>
         )}
@@ -364,7 +352,7 @@ function ImpactCard({ title, data, icon }: any) {
       <div className="mb-4">
         <div className="text-xs text-slate-500 uppercase">Monthly Cost</div>
         <div className="text-2xl font-bold">
-          ₹{(data.cost / 100000).toFixed(2)} L
+          {formatCurrency(data.cost)}
         </div>
       </div>
 
@@ -390,15 +378,15 @@ function BikeRiderCard({ data }: any) {
   return (
     <div className="rounded-2xl border bg-gradient-to-br from-white to-slate-50 p-5 shadow-sm">
       <div className="flex items-center gap-3 mb-4">
-        <div className="h-10 w-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl">
-          ⚖️
+        <div className="h-10 w-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
+          <Scale className="w-5 h-5" />
         </div>
         <h4 className="font-semibold">Bike-Rider Efficiency (Auto)</h4>
       </div>
 
       <div className="space-y-2 text-sm text-slate-700">
         <p>
-          <strong>Riders : Bikes ratio:</strong> {data.ratio} : 1
+          <strong>Riders : Bikes ratio:</strong> {formatNumber(data.ratio)} : 1
         </p>
         <div className="flex flex-wrap gap-2">
           <span
@@ -419,7 +407,7 @@ function BikeRiderCard({ data }: any) {
           </span>
         </div>
         <p className="text-xs text-purple-700 bg-purple-50 p-2 rounded">
-          ℹ️ A bike serves ~3 riders across 8-hour shifts. Keep riders per bike between 2.5 and 3.5 for the best efficiency multiplier.
+          A bike serves ~3 riders across 8-hour shifts. Keep riders per bike between 2.5 and 3.5 for the best efficiency multiplier.
         </p>
       </div>
     </div>
@@ -434,7 +422,7 @@ function KpiPill({ label, value }: any) {
         ? 'bg-red-100 text-red-700' 
         : 'bg-green-100 text-green-700'
     }`}>
-      {isNegative ? '' : '+'}{value}% {label.replace(/([A-Z])/g, " $1")}
+      {isNegative ? '' : '+'}{formatNumber(value)}% {label.replace(/([A-Z])/g, " $1")}
     </div>
   );
 }

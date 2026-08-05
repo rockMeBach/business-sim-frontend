@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { Trophy, CheckCircle2, XCircle, Star } from "lucide-react";
+import { formatCurrency, formatCurrencyShort, formatNumber } from "../../utils/format";
 import {
   Area,
   AreaChart,
@@ -15,10 +16,7 @@ import {
 
 type ScoreView = "achieved" | "progress" | "charts";
 
-const currencyTick = (v: number) => {
-  if (v >= 1e7) return `${(v / 1e7).toFixed(0)}Cr`;
-  return `${Math.round(v / 1e5)}L`;
-};
+const currencyTick = formatCurrencyShort;
 
 const percentTick = (v: number) => `${v}`;
 
@@ -37,7 +35,7 @@ export default function ScoresTargetsTab() {
 
   return (
     <div className="space-y-5">
-      {/* ✅ Total Score Header */}
+      {/* Total Score Header */}
       <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-5 text-white border border-blue-500 shadow-sm">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
@@ -60,7 +58,7 @@ export default function ScoresTargetsTab() {
         </div>
       </div>
 
-      {/* ✅ Buttons */}
+      {/* Buttons */}
       <div className="flex items-center gap-2 flex-wrap">
         <button
           onClick={() => setView("achieved")}
@@ -70,7 +68,7 @@ export default function ScoresTargetsTab() {
               : "bg-white border border-slate-200 text-slate-600"
           }`}
         >
-          Achieved Targets&nbsp;&nbsp;{data.achievedTotal}
+          Achieved Targets&nbsp;&nbsp;{formatNumber(data.achievedTotal)}
         </button>
 
         <button
@@ -81,7 +79,7 @@ export default function ScoresTargetsTab() {
               : "bg-white border border-slate-200 text-slate-600"
           }`}
         >
-          Progress Targets&nbsp;&nbsp;{data.progressTotal}
+          Progress Targets&nbsp;&nbsp;{formatNumber(data.progressTotal)}
         </button>
 
         <button
@@ -96,13 +94,13 @@ export default function ScoresTargetsTab() {
         </button>
       </div>
 
-      {/* ✅ Achieved Table */}
+      {/* Achieved Table */}
       {view === "achieved" && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-3xl font-bold">Points for Achieving Targets</h3>
             <span className="text-4xl font-bold text-emerald-600">
-              {data.achievedTotal}
+              {formatNumber(data.achievedTotal)}
             </span>
           </div>
 
@@ -116,7 +114,7 @@ export default function ScoresTargetsTab() {
                       <div className="text-slate-500">{row.desc}</div>
                     )}
                   </td>
-                  <td className="text-right">{row.maxPoints}</td>
+                  <td className="text-right">{formatNumber(row.maxPoints)}</td>
                   <td className="text-center">
                     {row.achieved ? (
                       <CheckCircle2 className="text-emerald-500 mx-auto" />
@@ -125,7 +123,7 @@ export default function ScoresTargetsTab() {
                     )}
                   </td>
                   <td className="text-right font-bold">
-                    {row.points}
+                    {formatNumber(row.points)}
                   </td>
                 </tr>
               ))}
@@ -134,7 +132,7 @@ export default function ScoresTargetsTab() {
         </div>
       )}
 
-      {/* ✅ Progress Table */}
+      {/* Progress Table */}
       {view === "progress" && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:p-5">
           <div className="flex items-center justify-between mb-4">
@@ -142,7 +140,7 @@ export default function ScoresTargetsTab() {
               Points for Progress Towards Targets
             </h3>
             <span className="text-4xl font-bold text-blue-600">
-              {data.progressTotal}
+              {formatNumber(data.progressTotal)}
             </span>
           </div>
 
@@ -156,11 +154,11 @@ export default function ScoresTargetsTab() {
                       <div className="text-slate-500">{row.desc}</div>
                     )}
                   </td>
-                  <td className="text-right">{row.min}</td>
-                  <td className="text-right">{row.max}</td>
-                  <td className="text-right">{row.currentTarget}</td>
+                  <td className="text-right">{formatNumber(row.min)}</td>
+                  <td className="text-right">{formatNumber(row.max)}</td>
+                  <td className="text-right">{formatNumber(row.currentTarget)}</td>
                   <td className="text-right font-bold text-blue-600">
-                    {row.points}
+                    {formatNumber(row.points)}
                   </td>
                 </tr>
               ))}
@@ -169,7 +167,7 @@ export default function ScoresTargetsTab() {
         </div>
       )}
 
-      {/* ✅ Charts */}
+      {/* Charts */}
       {view === "charts" && (
         <div className="space-y-4">
           <ResponsiveContainer width="100%" height={200}>
@@ -177,7 +175,7 @@ export default function ScoresTargetsTab() {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="round" />
               <YAxis tickFormatter={currencyTick} />
-              <Tooltip formatter={(v) => `₹${(Number(v) / 1e7).toFixed(2)} Cr`} />
+              <Tooltip formatter={(v) => formatCurrency(Number(v))} />
               <Area type="monotone" dataKey="actual" stroke="#10b981" fill="#10b98120" />
             </AreaChart>
           </ResponsiveContainer>
@@ -187,7 +185,7 @@ export default function ScoresTargetsTab() {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="round" />
               <YAxis tickFormatter={percentTick} />
-              <Tooltip formatter={(v) => `${v}%`} />
+              <Tooltip formatter={(v) => `${formatNumber(Number(v))}%`} />
               <Line type="monotone" dataKey="actual" stroke="#8b5cf6" />
               <Line type="monotone" dataKey="target" stroke="#f59e0b" strokeDasharray="6 4" />
             </LineChart>
@@ -198,7 +196,7 @@ export default function ScoresTargetsTab() {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="round" />
               <YAxis tickFormatter={percentTick} />
-              <Tooltip formatter={(v) => `${v}%`} />
+              <Tooltip formatter={(v) => `${formatNumber(Number(v))}%`} />
               <Line type="monotone" dataKey="actual" stroke="#3b82f6" />
               <Line type="monotone" dataKey="target" stroke="#f59e0b" strokeDasharray="6 4" />
             </LineChart>
@@ -206,7 +204,7 @@ export default function ScoresTargetsTab() {
         </div>
       )}
 
-      {/* ✅ Previous Score Footer */}
+      {/* Previous Score Footer */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:p-5 flex justify-between">
         <div className="flex items-center gap-2">
           <Star className="text-amber-500" />

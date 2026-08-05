@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatRupees } from "../utils/format";
 
 export default function PriceSliders({
   name,
@@ -22,7 +23,7 @@ export default function PriceSliders({
       />
 
       <div className="mt-2 text-right font-semibold text-sm md:text-base">
-        ₹{price}
+        {formatRupees(price)}
       </div>
     </div>
   );

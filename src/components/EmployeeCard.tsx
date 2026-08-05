@@ -1,5 +1,26 @@
-import React from "react";
+import { useState } from "react";
 import { Check, Lock, Briefcase, Star } from "lucide-react";
+import { formatCurrency } from "../utils/format";
+
+/** Deterministic tint per person, so an employee's initials keep one colour. */
+const INITIALS_COLORS = [
+  "bg-blue-500", "bg-emerald-500", "bg-violet-500",
+  "bg-rose-500", "bg-amber-500", "bg-cyan-600",
+];
+
+function initialsOf(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function colorFor(name: string) {
+  const sum = [...name].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return INITIALS_COLORS[sum % INITIALS_COLORS.length];
+}
 
 interface Employee {
   _id: string;
@@ -23,6 +44,11 @@ export default function EmployeeCard({
   onToggle,
   fixed
 }: EmployeeCardProps) {
+  // Employees seeded without a picture (or whose file is missing) fall back to
+  // initials rather than rendering a broken-image icon.
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = Boolean(emp.profileImage) && !imageFailed;
+
   return (
     <div
       onClick={!fixed ? () => onToggle(emp._id) : undefined}
@@ -57,11 +83,21 @@ export default function EmployeeCard({
               }
             `}
           >
-            <img
-              src={emp.profileImage}
-              alt={emp.name}
-              className="h-full w-full object-cover"
-            />
+            {showImage ? (
+              <img
+                src={emp.profileImage}
+                alt={emp.name}
+                onError={() => setImageFailed(true)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div
+                aria-label={emp.name}
+                className={`h-full w-full flex items-center justify-center text-white text-sm font-bold ${colorFor(emp.name)}`}
+              >
+                {initialsOf(emp.name)}
+              </div>
+            )}
           </div>
 
           {fixed ? (
@@ -86,7 +122,7 @@ export default function EmployeeCard({
           </div>
         </div>
         <div className="bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg px-1.5 py-1 border border-green-200 w-full text-center">
-          <p className="text-xs text-green-600 font-bold">₹{(emp.salaryPerMonth / 1000).toFixed(0)}K</p>
+          <p className="text-xs text-green-600 font-bold">{formatCurrency(emp.salaryPerMonth)}</p>
         </div>
         {fixed ? (
           <div className="bg-purple-100 border border-purple-200 rounded-lg px-2 py-1 flex items-center justify-center gap-0.5 w-full">

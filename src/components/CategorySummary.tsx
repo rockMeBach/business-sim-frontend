@@ -151,7 +151,7 @@ export default function CategorySummary({ category, onSegmentClick }: any) {
         </div>
       </div>
 
-      {/* 🧠 POSITIONING MATRIX */}
+      {/* POSITIONING MATRIX */}
       <div className="bg-white border rounded-2xl p-6">
         <h3 className="font-bold mb-4">Positioning Matrix</h3>
 

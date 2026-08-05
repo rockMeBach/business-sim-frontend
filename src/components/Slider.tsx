@@ -1,4 +1,5 @@
 import { TrendingUp } from "lucide-react";
+import { formatNumber, formatRupees } from "../utils/format";
 
 type SliderProps = {
   label: string;
@@ -76,8 +77,8 @@ export default function Slider({
             <label className="text-sm font-semibold text-slate-700">{label}</label>
           </div>
           <div className="text-right">
-            <p className="text-2xl font-bold text-blue-600">₹{value.toLocaleString()}</p>
-            <p className="text-xs text-slate-500">Max: ₹{max.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-blue-600">{formatRupees(value)}</p>
+            <p className="text-xs text-slate-500">Max: {formatRupees(max)}</p>
           </div>
         </div>
 
@@ -99,12 +100,12 @@ export default function Slider({
 
         {/* Progress Info */}
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-600">₹{min.toLocaleString()}</span>
+          <span className="text-slate-600">{formatRupees(min)}</span>
           <div className="flex items-center gap-1 text-blue-600 font-semibold">
             <TrendingUp size={14} />
-            {percentage.toFixed(0)}%
+            {formatNumber(percentage, 0)}%
           </div>
-          <span className="text-slate-600">₹{max.toLocaleString()}</span>
+          <span className="text-slate-600">{formatRupees(max)}</span>
         </div>
       </div>
     </>

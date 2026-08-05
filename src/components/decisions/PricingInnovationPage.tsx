@@ -5,6 +5,7 @@ import FeatureCatalog from "../FeatureCatalog";
 import RDInvestmentSlider from "../RDInvestmentSlider";
 import QualitySelector from "../QualitySelector";
 import ProductCategoriesSection from "./ProductCategoriesSection";
+import { formatRupees } from "../../utils/format";
 
 export default function PricingInnovationPage({ round, onComplete }: any) {
   const [categories, setCategories] = useState<any[]>([]);
@@ -26,7 +27,7 @@ export default function PricingInnovationPage({ round, onComplete }: any) {
           res.data.map((c: any) => ({
             categoryId: c._id,
             name: c.name,
-            basePrice: c.basePrice || 200,
+            basePrice: c.basePrice ?? c.baseCost ?? 0,
             baseMonthlyDemand: c.baseMonthlyDemand,
           }))
         );
@@ -61,7 +62,7 @@ const pricingCategoriesData = pricingCategories.map(cat => {
       ? cat.baseMonthlyDemand
       : 0;
 
-  // ✅ YOUR REQUIRED FORMULAS
+  // YOUR REQUIRED FORMULAS
   const qualityPrice =
     baseMonthlyDemand * qualityMultiplier;
 
@@ -148,14 +149,16 @@ const pricingCategoriesData = pricingCategories.map(cat => {
                     {!isSelected && (
                       <span className="ml-2 text-xs text-slate-500">Not selected</span>
                     )}
-                    <p className="text-xs md:text-sm text-slate-600">Base: {cat.baseMonthlyDemand}</p>
+                    <p className="text-xs md:text-sm text-slate-600">
+                      Base Price: {formatRupees(cat.basePrice)}
+                    </p>
                   </div>
                   <div className="text-right w-full sm:w-auto">
                     {isSelected ? (
                       <div className="bg-gradient-to-br from-green-50 to-green-100 border-2 border-green-300 rounded-xl p-3 md:p-4 w-full sm:min-w-[200px]">
                         <p className="text-xs font-semibold text-green-700 mb-1">FINAL BUYING PRICE</p>
                         <p className="text-2xl md:text-3xl font-bold text-green-700">
-                          ₹{adjustedDemand.toLocaleString('en-IN')}
+                          {formatRupees(adjustedDemand)}
                         </p>
                       </div>
                     ) : (
@@ -217,7 +220,8 @@ const pricingCategoriesData = pricingCategories.map(cat => {
                         <p className="text-xs text-slate-500 mt-1">Not selected in categories</p>
                       )}
                       <p className="text-xs md:text-sm text-slate-600 mt-2">
-                        <span className="font-medium">Base:</span>{cat.baseMonthlyDemand.toLocaleString()}
+                        <span className="font-medium">Base Price: </span>
+                        {formatRupees(cat.basePrice)}
                       </p>
                     </div>
                     <div className="text-right w-full sm:w-auto">
@@ -225,7 +229,7 @@ const pricingCategoriesData = pricingCategories.map(cat => {
                         <div className="bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-300 rounded-xl p-3 md:p-4 w-full sm:min-w-[200px]">
                           <p className="text-xs font-semibold text-blue-700 mb-1">FINAL SELLING PRICE</p>
                           <p className="text-2xl md:text-3xl font-bold text-blue-700">
-                            ₹{calculatedPrice.toLocaleString('en-IN')}
+                            {formatRupees(calculatedPrice)}
                           </p>
                         </div>
                       ) : (

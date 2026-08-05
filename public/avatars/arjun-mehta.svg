@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Arjun Mehta">
+  <defs>
+    <clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C8DAD0"/>
+      <stop offset="100%" stop-color="#A2C0AF"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="128" height="128" fill="url(#bg)"/>
+    <!-- shoulders -->
+    <path d="M18 128c0-25 20-38 46-38s46 13 46 38z" fill="#3E7C59"/>
+    <path d="M56 92h16v14a8 8 0 0 1-16 0z" fill="#D9A277"/>
+    
+    <!-- neck -->
+    <rect x="57" y="80" width="14" height="16" rx="7" fill="#BA8B66"/>
+    <!-- head -->
+    <ellipse cx="64" cy="60" rx="24" ry="27" fill="#D9A277"/>
+    <!-- ears -->
+    <circle cx="40" cy="62" r="4.5" fill="#BA8B66"/>
+    <circle cx="88" cy="62" r="4.5" fill="#BA8B66"/>
+    <path d="M40 58q0-26 24-26t24 26q-3-14-24-14T40 58z" fill="#241D19"/>
+    <!-- eyes -->
+    <ellipse cx="55" cy="60" rx="2.6" ry="3.1" fill="#2B2320"/>
+    <ellipse cx="73" cy="60" rx="2.6" ry="3.1" fill="#2B2320"/>
+    <!-- brows -->
+    <path d="M50 53q5-3 10 0" stroke="#241D19" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M68 53q5-3 10 0" stroke="#241D19" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <!-- nose + mouth -->
+    <path d="M64 63v6l-3 2" stroke="#BA8B66" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M57 75q7 5 14 0" stroke="#9A5A50" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>
