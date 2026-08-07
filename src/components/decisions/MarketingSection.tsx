@@ -23,11 +23,11 @@ const SLIDER_KEYS = new Set(["googleAds", "facebookAds"]);
 const DEFAULT_MIN_BUDGET = 10000;
 const DEFAULT_MAX_BUDGET = 500000;
 
-// Budget sliders move in flat ₹10,000 notches so every stop lands on a round
-// number the player would actually pick — ₹0.10 L, ₹0.20 L, ₹0.30 L and so on.
-// The step used to be derived as (max - min) / 20, which works out to ₹24,500
-// and produced arbitrary-looking values like ₹0.34 L.
-const DEFAULT_BUDGET_STEP = 10000;
+// Budget sliders move in flat ₹25,000 notches. That matches googleAds'
+// sliderConfig.divisor, so one notch buys exactly one increment of the
+// scoring multiplier rather than a fraction of one. A per-channel
+// `budgetStep` in the marketing config still overrides this.
+const DEFAULT_BUDGET_STEP = 25000;
 
 const isSliderChannel = (key: string, conf: any) =>
   SLIDER_KEYS.has(key) || conf?.minBudget !== undefined;

@@ -123,7 +123,11 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
      — doing so would double-count it on screen against what's billed. */
   const totalCostWithWebsite = result?.totalTechnologyCost || 0;
 
-  const extraKpi = { label: "Website Budget", value: `+${formatCurrency(Number(websiteBudget) * 100000)}` };
+  /* Rupees per slider notch, served by /api/technology-config from the same
+     constant the backend charges (utils/websiteBudget.js). */
+  const websiteBudgetUnit = config?.websiteBudgetUnit ?? 35000;
+
+  const extraKpi = { label: "Website Budget", value: `+${formatCurrency(Number(websiteBudget) * websiteBudgetUnit)}` };
 
   /* ===== UI ===== */
   return (
@@ -167,7 +171,7 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
         {/* WEBSITE SLIDER */}
         <div className="bg-blue-50 border border-blue-200 p-6 rounded-xl">
           <label className="text-lg font-semibold text-blue-900 mb-2 block">
-            Website Development Budget: {formatCurrency(Number(websiteBudget) * 100000)}
+            Website Development Budget: {formatCurrency(Number(websiteBudget) * websiteBudgetUnit)}
           </label>
           <input
             type="range"
@@ -179,7 +183,7 @@ export default function TechnologySection({ round, onComplete }: TechnologySecti
           />
           <div className="flex justify-between text-xs text-blue-700 mt-2">
             <span>{formatCurrency(0)}</span>
-            <span>{formatCurrency(100 * 100000)}</span>
+            <span>{formatCurrency(100 * websiteBudgetUnit)}</span>
           </div>
         </div>
 

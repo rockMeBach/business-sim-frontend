@@ -9,16 +9,23 @@ type SliderProps = {
   min?: number;
   step?: number;
   icon?: React.ReactNode;
+  /** How to render the value/min/max. Defaults to rupees; percentage-valued
+   *  sliders (e.g. Bonus per Employee) pass their own formatter. */
+  format?: (value: number) => string;
+  /** Optional caption under the label, e.g. what the percentage applies to. */
+  hint?: string;
 };
 
-export default function Slider({ 
-  label, 
-  value, 
-  onChange, 
+export default function Slider({
+  label,
+  value,
+  onChange,
   max,
   min = 0,
   step = 1,
-  icon
+  icon,
+  format = formatRupees,
+  hint
 }: SliderProps) {
   const percentage = ((value - min) / (max - min)) * 100;
 
@@ -74,11 +81,14 @@ export default function Slider({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {icon && <div className="text-xl">{icon}</div>}
-            <label className="text-sm font-semibold text-slate-700">{label}</label>
+            <div>
+              <label className="text-sm font-semibold text-slate-700">{label}</label>
+              {hint && <p className="text-xs text-slate-500">{hint}</p>}
+            </div>
           </div>
           <div className="text-right">
-            <p className="text-2xl font-bold text-blue-600">{formatRupees(value)}</p>
-            <p className="text-xs text-slate-500">Max: {formatRupees(max)}</p>
+            <p className="text-2xl font-bold text-blue-600">{format(value)}</p>
+            <p className="text-xs text-slate-500">Max: {format(max)}</p>
           </div>
         </div>
 
@@ -100,12 +110,12 @@ export default function Slider({
 
         {/* Progress Info */}
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-600">{formatRupees(min)}</span>
+          <span className="text-slate-600">{format(min)}</span>
           <div className="flex items-center gap-1 text-blue-600 font-semibold">
             <TrendingUp size={14} />
             {formatNumber(percentage, 0)}%
           </div>
-          <span className="text-slate-600">{formatRupees(max)}</span>
+          <span className="text-slate-600">{format(max)}</span>
         </div>
       </div>
     </>

@@ -10,6 +10,7 @@ import Analysis from './routes/Analysis';
 import Communication from './routes/Communication';
 import Results from './routes/Results';
 import ErrorBoundary from './components/ErrorBoundary';
+import { storeIdentity } from './utils/session';
 import { useState, useEffect } from 'react';
 
 const FRESH_GAME_STATE: GameState = {
@@ -51,10 +52,11 @@ function App() {
             { headers: { Authorization: `Bearer ${token}` } }
           );
           // Identity still valid — resync in case the account moved groups
-          // server-side since this cache was written.
-          localStorage.setItem('userId', res.data.userId);
-          localStorage.setItem('simulationId', res.data.simulationId);
-          localStorage.setItem('groupId', res.data.groupId);
+          // server-side since this cache was written. Username and cohort come
+          // along so TopNav can show WHICH player this session is; without
+          // them a browser holding another cohort's token looks identical to
+          // your own, since usernames repeat across cohorts.
+          storeIdentity(res.data);
 
           // Re-sync round progress from Mongo on every load, not just at
           // login — an already-"started" session never sees the login
@@ -69,7 +71,8 @@ function App() {
 
           setGameState(restoredState);
         } catch {
-          ['jwt', 'userId', 'simulationId', 'groupId'].forEach((k) => localStorage.removeItem(k));
+          ['jwt', 'userId', 'simulationId', 'groupId', 'username', 'groupName']
+            .forEach((k) => localStorage.removeItem(k));
           localStorage.setItem('gameState', JSON.stringify(FRESH_GAME_STATE));
           setGameState(FRESH_GAME_STATE);
         }

@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import type { Player } from "../types/game";
 import { purgeLegacyGlobalDecisionKeys } from "../utils/decisionStorage";
+import { storeIdentity } from "../utils/session";
 
 interface PlayerSetupProps {
   onComplete: (players: Player[], progress?: { currentRound: number; maxRounds: number }) => void;
@@ -70,7 +71,7 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
         { username, password, groupId: selectedGroupId }
       );
 
-      const { token, userId, simulationId, groupId, currentRound, maxRounds } = res.data;
+      const { token, userId, simulationId, groupId, groupName: cohort, currentRound, maxRounds } = res.data;
 
       // Drop the pre-scoping global decision keys before establishing the new
       // identity. They belong to whoever used this browser last, and any
@@ -78,16 +79,14 @@ export default function PlayerSetup({ onComplete }: PlayerSetupProps) {
       // someone else's answers.
       purgeLegacyGlobalDecisionKeys();
 
-      localStorage.setItem("jwt", token);
-      localStorage.setItem("userId", userId);
-      localStorage.setItem("simulationId", simulationId);
-      localStorage.setItem("groupId", groupId);
+      const resolvedCohort = cohort || groups.find((g) => g._id === groupId)?.name || "";
+      storeIdentity({ token, userId, username, simulationId, groupId, groupName: resolvedCohort });
 
       if (typeof currentRound === "number" && typeof maxRounds === "number") {
         setProgress({ currentRound, maxRounds });
       }
 
-      setGroupName(groups.find((g) => g._id === groupId)?.name || "");
+      setGroupName(resolvedCohort);
       setLoggedIn(true);
     } catch (err: any) {
       setError(err.response?.data?.message || "Login failed");

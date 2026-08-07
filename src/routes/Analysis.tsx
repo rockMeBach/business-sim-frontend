@@ -56,12 +56,33 @@ type AnalysisData = {
 type Segment = "premium" | "standard" | "basic" | "discount";
 const SEGMENTS: Segment[] = ["premium", "standard", "basic", "discount"];
 
+/** One week of the round's operating cycle, as scored server-side. */
+type WeeklyFulfillment = {
+  week: number;
+  demand: number;
+  warehouseCapacity: number | null;
+  riderCapacity: number;
+  received: number;
+  refusedForSpace: number;
+  sold: number;
+  ownFleetDelivered: number;
+  thirdPartyDelivered: number;
+  unmetDemand: number;
+  closingInventory: number;
+};
+
 export default function AnalysisPage() {
   const navigate = useNavigate();
   const { categoryId, segment } = useParams<{ categoryId?: string; segment?: Segment }>();
   const { currentRound, maxRounds } = useGameRound();
 
   const [categories, setCategories] = useState<Category[]>([]);
+  // Segments this player actually competes in, per category, taken from the
+  // engine's own `qualifies` flag. Listing all four let players open segments
+  // they never positioned into and read numbers that didn't apply to them.
+  const [segmentsByCategory, setSegmentsByCategory] = useState<Record<string, Segment[]>>({});
+  const [weeklyFulfillment, setWeeklyFulfillment] = useState<WeeklyFulfillment[]>([]);
+  const [closingInventory, setClosingInventory] = useState(0);
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   // True once the real scoring-engine data (market/competitors) has loaded
@@ -116,6 +137,37 @@ export default function AnalysisPage() {
         setCategories(all.filter((c) => enabled.has(String(c._id))));
       } else {
         setCategories(all);
+      }
+
+      // Ask the scored result which segments this player competed in. Doing it
+      // from `qualifies` rather than re-deriving the rule here keeps the
+      // sidebar honest if the gating model ever changes.
+      const userId = localStorage.getItem("userId");
+      const simulationId = localStorage.getItem("simulationId");
+      const groupId = localStorage.getItem("groupId");
+      if (!userId || !simulationId || !groupId) return;
+
+      try {
+        const { data } = await axios.get(
+          `${import.meta.env.VITE_BACKEND_URL}/api/scoring/my-result`,
+          { params: { userId, simulationId, groupId, roundNumber: viewingRound } }
+        );
+        if (cancelled) return;
+
+        const map: Record<string, Segment[]> = {};
+        for (const cat of data.perCategory ?? []) {
+          map[String(cat.categoryId)] = SEGMENTS.filter((s) => cat.segments?.[s]?.qualifies);
+        }
+        setSegmentsByCategory(map);
+        setWeeklyFulfillment(data.weeklyFulfillment ?? []);
+        setClosingInventory(data.closingInventory ?? 0);
+      } catch {
+        // Round not scored yet — leave the map empty and fall back to all
+        // segments rather than hiding everything.
+        if (!cancelled) {
+          setSegmentsByCategory({});
+          setWeeklyFulfillment([]);
+        }
       }
     };
     loadCategories();
@@ -333,7 +385,12 @@ export default function AnalysisPage() {
                     {/* SEGMENT PANEL */}
                     {isExpanded && (
                       <div className="mt-2 ml-3 space-y-1">
-                        {SEGMENTS.map((seg) => {
+                        {(segmentsByCategory[cat._id] ?? SEGMENTS).length === 0 && (
+                          <p className="px-3 py-2 text-xs text-slate-500">
+                            You didn't compete in any segment of this category.
+                          </p>
+                        )}
+                        {(segmentsByCategory[cat._id] ?? SEGMENTS).map((seg) => {
                           const segmentActive = activeSegment === seg && activeCategory?._id === cat._id;
 
                           return (
@@ -467,6 +524,9 @@ export default function AnalysisPage() {
 </div>
 
 
+{/* WEEKLY INVENTORY & FULFILLMENT */}
+<WeeklyInventoryTable weeks={weeklyFulfillment} closingInventory={closingInventory} />
+
 {/* COMPETITORS + MARKET SHARE */}
 {analysisData && (
   <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -581,6 +641,129 @@ function Card({ label, value, color }: any) {
     <div className={`p-4 rounded-xl border bg-${color}-50 border-${color}-200`}>
       <p className="text-xs font-semibold">{label}</p>
       <p className="text-2xl font-bold">{value}</p>
+    </div>
+  );
+}
+
+/**
+ * The round's week-by-week operating cycle.
+ *
+ * A round is one month of money but four weeks of operations, and the market
+ * share you win is only the FIRST of four gates — it still has to be supplied,
+ * stored and delivered. This table shows where each week's demand actually
+ * went, so a player can see which constraint cost them the sale rather than
+ * only seeing a revenue number at the end.
+ *
+ * Every figure comes from the scoring engine's own run
+ * (PlayerRoundResult.weeklyFulfillment); nothing is recomputed here.
+ */
+function WeeklyInventoryTable({
+  weeks,
+  closingInventory,
+}: {
+  weeks: WeeklyFulfillment[];
+  closingInventory: number;
+}) {
+  if (!weeks.length) return null;
+
+  const round = (n: number) => Math.round(n).toLocaleString("en-IN");
+  const total = (pick: (w: WeeklyFulfillment) => number) =>
+    weeks.reduce((sum, w) => sum + pick(w), 0);
+
+  // Which gate actually bound this week — the one worth pointing at.
+  const limiterFor = (w: WeeklyFulfillment) => {
+    if (w.unmetDemand < 0.5) return null;
+    if (w.refusedForSpace > 0.5) return { label: "Warehouse full", tone: "text-amber-700 bg-amber-50 border-amber-200" };
+    return { label: "Supplier short", tone: "text-orange-700 bg-orange-50 border-orange-200" };
+  };
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 md:p-5">
+      <div className="mb-4">
+        <h2 className="text-base md:text-lg font-bold text-slate-900">Inventory & Fulfillment by Week</h2>
+        <p className="text-xs text-slate-500">
+          Your market share for the round, split across the four weeks, then put through supply,
+          warehouse space and delivery. Demand you can't serve is lost — it doesn't roll over.
+        </p>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs md:text-sm border-collapse">
+          <thead>
+            <tr className="text-left text-slate-500 border-b border-slate-200">
+              <th className="py-2 pr-3 font-semibold">Week</th>
+              <th className="py-2 px-3 font-semibold text-right">Demand</th>
+              <th className="py-2 px-3 font-semibold text-right">Warehouse</th>
+              <th className="py-2 px-3 font-semibold text-right">Riders</th>
+              <th className="py-2 px-3 font-semibold text-right">From supplier</th>
+              <th className="py-2 px-3 font-semibold text-right">Sold</th>
+              <th className="py-2 px-3 font-semibold text-right">Left over</th>
+              <th className="py-2 pl-3 font-semibold">Limited by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((w) => {
+              const limiter = limiterFor(w);
+              return (
+                <tr key={w.week} className="border-b border-slate-100 last:border-0">
+                  <td className="py-2 pr-3 font-semibold text-slate-900 whitespace-nowrap">Week {w.week}</td>
+                  <td className="py-2 px-3 text-right text-slate-700">{round(w.demand)}</td>
+                  <td className="py-2 px-3 text-right text-slate-700">
+                    {w.warehouseCapacity == null ? "—" : round(w.warehouseCapacity)}
+                  </td>
+                  <td className="py-2 px-3 text-right text-slate-700">{round(w.riderCapacity)}</td>
+                  <td className="py-2 px-3 text-right text-slate-700">
+                    {round(w.received)}
+                    {w.refusedForSpace > 0.5 && (
+                      <span className="block text-[11px] text-amber-600">
+                        {round(w.refusedForSpace)} refused — no space
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2 px-3 text-right font-semibold text-emerald-700">
+                    {round(w.sold)}
+                    {w.thirdPartyDelivered > 0.5 && (
+                      <span className="block text-[11px] font-normal text-slate-500">
+                        {round(w.thirdPartyDelivered)} by 3rd party
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2 px-3 text-right text-slate-700">{round(w.closingInventory)}</td>
+                  <td className="py-2 pl-3">
+                    {limiter ? (
+                      <span className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-medium ${limiter.tone}`}>
+                        {limiter.label} · {round(w.unmetDemand)} lost
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-emerald-600">Met in full</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-slate-200 font-semibold text-slate-900">
+              <td className="py-2 pr-3">Round</td>
+              <td className="py-2 px-3 text-right">{round(total((w) => w.demand))}</td>
+              <td className="py-2 px-3 text-right text-slate-400">—</td>
+              <td className="py-2 px-3 text-right text-slate-400">—</td>
+              <td className="py-2 px-3 text-right">{round(total((w) => w.received))}</td>
+              <td className="py-2 px-3 text-right text-emerald-700">{round(total((w) => w.sold))}</td>
+              <td className="py-2 px-3 text-right">{round(closingInventory)}</td>
+              <td className="py-2 pl-3 text-red-600 font-medium">
+                {round(total((w) => w.unmetDemand))} lost
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <p className="mt-3 text-[11px] text-slate-500">
+        Warehouse and Riders are your weekly ceilings — stock you can hold, and units your own fleet
+        can deliver. Anything above the rider ceiling still ships, but a third party carries it and
+        charges per order. Stock left over carries into next round.
+      </p>
     </div>
   );
 }

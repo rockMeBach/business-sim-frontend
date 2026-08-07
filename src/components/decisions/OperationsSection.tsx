@@ -42,7 +42,12 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployees, setSelectedEmployees] = useState<string[]>([]);
   const [training, setTraining] = useState(0);
-  const [bonus, setBonus] = useState(0);
+  // Percentage of monthly salary, not a rupee amount. The scoring engine bands
+  // this on a PERCENTAGE (HROpsMultiplierConfig.riderBonusBudgetBands: <5%,
+  // 5-10%, >10%), so a rupee slider meant the engine had to divide the amount
+  // back out by headcount x rider cost to recover the number it actually
+  // wanted — a round-trip that only worked when those two happened to line up.
+  const [bonusPercent, setBonusPercent] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -64,7 +69,7 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
       if (stepNine) {
         setSelectedEmployees(stepNine.selectedEmployees ?? []);
         setTraining(stepNine.educationBudgetPerRider ?? 0);
-        setBonus(stepNine.riderBonusBudget ?? 0);
+        setBonusPercent(stepNine.riderBonusPercent ?? 0);
       }
       setLoading(false);
     };
@@ -88,7 +93,10 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
   const topManagementSalary = topManagement.reduce((sum, e) => sum + e.salaryPerMonth, 0);
 
   const totalTrainingCost = selectedEmployees.length * training;
-  const totalBonusCost = selectedEmployees.length * bonus;
+  // A percentage of payroll, so it scales with who you hired rather than with
+  // headcount alone. Top management is mandatory and unavoidable, so the bonus
+  // applies to the whole payroll you are responsible for.
+  const totalBonusCost = ((totalSalary + topManagementSalary) * bonusPercent) / 100;
   const totalHRCost = totalSalary + topManagementSalary + totalTrainingCost + totalBonusCost;
 
   // Display total HR cost
@@ -128,7 +136,8 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
           // be restored on reload.
           selectedEmployees,
           educationBudgetPerRider: training,
-          riderBonusBudget: bonus,
+          riderBonusPercent: bonusPercent,
+          totalBonusCost,
         }
       );
 
@@ -136,7 +145,7 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
         operations: {
           selectedEmployees,
           trainingBudgetPerEmployee: training,
-          bonusPerEmployee: bonus,
+          bonusPercent,
           totalSalary,
           topManagementSalary,
           totalTrainingCost,
@@ -263,14 +272,18 @@ export default function OperationsSection({ round, onComplete }: OperationsSecti
             label="Training Budget per Employee"
             value={training}
             max={50000}
+            step={1000}
             onChange={setTraining}
           />
 
           <Slider
             label="Bonus per Employee"
-            value={bonus}
-            max={100000}
-            onChange={setBonus}
+            hint={`% of monthly salary — costs ${formatCurrency(totalBonusCost)}/month`}
+            value={bonusPercent}
+            max={20}
+            step={1}
+            format={(v) => `${v}%`}
+            onChange={setBonusPercent}
           />
         </div>
       </div>

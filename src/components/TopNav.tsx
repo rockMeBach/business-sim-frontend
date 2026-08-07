@@ -9,7 +9,9 @@ import {
   MessageSquare,
   Menu,
   X,
+  LogOut,
 } from "lucide-react";
+import { readIdentity, signOut } from "../utils/session";
 
 type Tab = {
   name: string;
@@ -25,6 +27,33 @@ const tabs: Tab[] = [
   { name: "Analysis", path: "/analysis", icon: LineChart },
   { name: "Communication", path: "/communication", icon: MessageSquare },
 ];
+
+/**
+ * "player1 · Cohort B" + sign out. Usernames repeat across cohorts, so without
+ * the cohort shown there was no way to tell which player1's data you were
+ * looking at — and with no sign-out anywhere, a browser could never leave the
+ * cohort it first logged into.
+ */
+const SessionBadge: React.FC<{ stacked?: boolean }> = ({ stacked }) => {
+  const { username, groupName } = readIdentity();
+  if (!username) return null;
+
+  return (
+    <div className={`flex items-center gap-2 ${stacked ? "px-4 py-3" : "pl-2"}`}>
+      <div className="text-right leading-tight">
+        <div className="text-sm font-semibold text-slate-800">{username}</div>
+        {groupName && <div className="text-xs text-slate-500">{groupName}</div>}
+      </div>
+      <button
+        onClick={signOut}
+        title="Sign out"
+        className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition"
+      >
+        <LogOut size={18} />
+      </button>
+    </div>
+  );
+};
 
 const TopNav: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -97,6 +126,10 @@ const TopNav: React.FC = () => {
             </NavLink>
           );
         })}
+
+        <div className="ml-1 pl-1 border-l border-slate-200">
+          <SessionBadge />
+        </div>
       </div>
 
       {/* Mobile Navigation */}
@@ -138,6 +171,9 @@ const TopNav: React.FC = () => {
                 </NavLink>
               );
             })}
+            <div className="pt-2 mt-2 border-t border-slate-200">
+              <SessionBadge stacked />
+            </div>
           </div>
         </div>
       )}

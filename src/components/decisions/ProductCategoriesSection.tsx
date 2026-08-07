@@ -45,6 +45,10 @@ export default function ProductCategoriesSection({
   // One warehouse serves every category, so this is a single figure rather
   // than the per-category map it used to be.
   const [warehouseCapacity, setWarehouseCapacity] = useState<number | ''>('');
+  // Riders hired in Step 4 and the per-rider throughput constants, so the
+  // capacity entered here can be checked against the fleet that has to move it.
+  const [riders, setRiders] = useState(0);
+  const [riderThroughput, setRiderThroughput] = useState({ hoursPerWeek: 40, itemsPerHour: 10 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +91,17 @@ export default function ProductCategoriesSection({
       );
       setSelections(initialSelections);
 
+      setRiders(savedDecisions?.stepFour?.deliveryFleet?.ridersPerCity ?? 0);
+
+      // 40 hrs/week and 10 items/hour are config, not literals in the UI, so
+      // the rule can be tuned without a rebuild.
+      try {
+        const cfg = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/delivery-config`);
+        if (cfg.data?.riderThroughput) setRiderThroughput(cfg.data.riderThroughput);
+      } catch {
+        // Fall back to the defaults already in state.
+      }
+
       const savedCapacity = savedDecisions?.productCategory?.warehouseCapacity;
       const draftCapacity = readDraft<number | ''>(capacityStorageKey, round);
       setWarehouseCapacity(
@@ -124,6 +139,17 @@ export default function ProductCategoriesSection({
   useEffect(() => {
     writeDraft(capacityStorageKey, round, warehouseCapacity);
   }, [warehouseCapacity, capacityStorageKey, round]);
+
+  // Can the fleet actually move what the warehouse can hold? One rider works
+  // hoursPerWeek and delivers itemsPerHour, so the fleet's weekly ceiling is
+  // riders x hours x items. Warehouse capacity above that is unusable — the
+  // units would be stocked and never delivered.
+  const riderWeeklyCapacity = riders * riderThroughput.hoursPerWeek * riderThroughput.itemsPerHour;
+  const capacityValue = typeof warehouseCapacity === 'number' ? warehouseCapacity : 0;
+  const ridersNeeded = Math.ceil(
+    capacityValue / (riderThroughput.hoursPerWeek * riderThroughput.itemsPerHour)
+  );
+  const shortOfRiders = capacityValue > 0 && capacityValue > riderWeeklyCapacity;
 
   const toggleCategory = (categoryId: string) => {
     setSelections((prev) => ({
@@ -200,7 +226,7 @@ export default function ProductCategoriesSection({
           rather than per category card. */}
       <div className="mb-6 bg-white border border-emerald-200 rounded-2xl p-5">
         <label className="block text-sm font-semibold text-slate-700 mb-2">
-          Monthly Warehouse Capacity (units)
+          Weekly Warehouse Capacity (units)
         </label>
         <input
           type="number"
@@ -209,13 +235,41 @@ export default function ProductCategoriesSection({
           onChange={(e) =>
             setWarehouseCapacity(e.target.value === '' ? '' : Number(e.target.value))
           }
-          placeholder="e.g. 10000"
+          placeholder="e.g. 2500"
           className="w-full max-w-xs px-3 py-2 border border-emerald-200 rounded-lg focus:border-emerald-500 focus:outline-none"
         />
         <span className="text-xs text-slate-500 mt-2 block">
-          Shared across all categories — total units you can move each month.
+          Shared across all categories — total units you can move each week.
           Demand beyond this is wasted.
         </span>
+
+        {/* Stocking more than the fleet can deliver is the single easiest way
+            to throw away demand, so the shortfall is stated up front rather
+            than only showing up in the results. */}
+        {capacityValue > 0 && (
+          <div
+            className={`mt-3 rounded-lg border px-3 py-2 text-xs ${
+              shortOfRiders
+                ? 'border-amber-300 bg-amber-50 text-amber-800'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            }`}
+          >
+            <p className="font-semibold">
+              {shortOfRiders ? 'Not enough riders to deliver this capacity' : 'Fleet can deliver this capacity'}
+            </p>
+            <p className="mt-0.5">
+              {riders} rider{riders === 1 ? '' : 's'} x {riderThroughput.hoursPerWeek} hrs x{' '}
+              {riderThroughput.itemsPerHour} items/hr ={' '}
+              <strong>{riderWeeklyCapacity.toLocaleString('en-IN')}</strong> units/week
+              {shortOfRiders && (
+                <>
+                  {' '}— you need <strong>{ridersNeeded}</strong> rider{ridersNeeded === 1 ? '' : 's'} for{' '}
+                  {capacityValue.toLocaleString('en-IN')} units. Hire more in Delivery, or lower the capacity.
+                </>
+              )}
+            </p>
+          </div>
+        )}
       </div>
 
 
