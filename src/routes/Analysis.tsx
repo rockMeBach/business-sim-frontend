@@ -60,14 +60,16 @@ const SEGMENTS: Segment[] = ["premium", "standard", "basic", "discount"];
 type WeeklyFulfillment = {
   week: number;
   demand: number;
+  backlogIn: number;
+  totalDemand: number;
   warehouseCapacity: number | null;
   riderCapacity: number;
   received: number;
-  refusedForSpace: number;
+  pendingSupply: number;
   sold: number;
   ownFleetDelivered: number;
   thirdPartyDelivered: number;
-  unmetDemand: number;
+  backlogOut: number;
   closingInventory: number;
 };
 
@@ -83,6 +85,7 @@ export default function AnalysisPage() {
   const [segmentsByCategory, setSegmentsByCategory] = useState<Record<string, Segment[]>>({});
   const [weeklyFulfillment, setWeeklyFulfillment] = useState<WeeklyFulfillment[]>([]);
   const [closingInventory, setClosingInventory] = useState(0);
+  const [closingBacklog, setClosingBacklog] = useState(0);
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   // True once the real scoring-engine data (market/competitors) has loaded
@@ -161,6 +164,7 @@ export default function AnalysisPage() {
         setSegmentsByCategory(map);
         setWeeklyFulfillment(data.weeklyFulfillment ?? []);
         setClosingInventory(data.closingInventory ?? 0);
+        setClosingBacklog(data.closingBacklog ?? 0);
       } catch {
         // Round not scored yet — leave the map empty and fall back to all
         // segments rather than hiding everything.
@@ -525,7 +529,7 @@ export default function AnalysisPage() {
 
 
 {/* WEEKLY INVENTORY & FULFILLMENT */}
-<WeeklyInventoryTable weeks={weeklyFulfillment} closingInventory={closingInventory} />
+<WeeklyInventoryTable weeks={weeklyFulfillment} closingInventory={closingInventory} closingBacklog={closingBacklog} />
 
 {/* COMPETITORS + MARKET SHARE */}
 {analysisData && (
@@ -650,9 +654,12 @@ function Card({ label, value, color }: any) {
  *
  * A round is one month of money but four weeks of operations, and the market
  * share you win is only the FIRST of four gates — it still has to be supplied,
- * stored and delivered. This table shows where each week's demand actually
- * went, so a player can see which constraint cost them the sale rather than
- * only seeing a revenue number at the end.
+ * stored and delivered. This table shows where each week's demand went.
+ *
+ * Nothing is destroyed. Customers you couldn't serve stay queued as backlog
+ * and are served as soon as stock allows; stock the warehouse had no room for
+ * waits with the supplier and lands when space frees up. Both carry into the
+ * next round, which is why the table adds up rather than leaking.
  *
  * Every figure comes from the scoring engine's own run
  * (PlayerRoundResult.weeklyFulfillment); nothing is recomputed here.
@@ -660,9 +667,11 @@ function Card({ label, value, color }: any) {
 function WeeklyInventoryTable({
   weeks,
   closingInventory,
+  closingBacklog,
 }: {
   weeks: WeeklyFulfillment[];
   closingInventory: number;
+  closingBacklog: number;
 }) {
   if (!weeks.length) return null;
 
@@ -670,20 +679,22 @@ function WeeklyInventoryTable({
   const total = (pick: (w: WeeklyFulfillment) => number) =>
     weeks.reduce((sum, w) => sum + pick(w), 0);
 
-  // Which gate actually bound this week — the one worth pointing at.
+  // Which gate held this week back — the one worth pointing at.
   const limiterFor = (w: WeeklyFulfillment) => {
-    if (w.unmetDemand < 0.5) return null;
-    if (w.refusedForSpace > 0.5) return { label: "Warehouse full", tone: "text-amber-700 bg-amber-50 border-amber-200" };
-    return { label: "Supplier short", tone: "text-orange-700 bg-orange-50 border-orange-200" };
+    if (w.backlogOut < 0.5) return null;
+    if (w.pendingSupply > 0.5)
+      return { label: "Warehouse full", tone: "text-amber-700 bg-amber-50 border-amber-200" };
+    return { label: "Waiting on supplier", tone: "text-orange-700 bg-orange-50 border-orange-200" };
   };
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 md:p-5">
       <div className="mb-4">
-        <h2 className="text-base md:text-lg font-bold text-slate-900">Inventory & Fulfillment by Week</h2>
+        <h2 className="text-base md:text-lg font-bold text-slate-900">Inventory &amp; Fulfillment by Week</h2>
         <p className="text-xs text-slate-500">
           Your market share for the round, split across the four weeks, then put through supply,
-          warehouse space and delivery. Demand you can't serve is lost — it doesn't roll over.
+          warehouse space and delivery. Customers you can&apos;t serve stay in the queue — they are
+          not lost, and neither is stock your warehouse had no room for.
         </p>
       </div>
 
@@ -692,13 +703,14 @@ function WeeklyInventoryTable({
           <thead>
             <tr className="text-left text-slate-500 border-b border-slate-200">
               <th className="py-2 pr-3 font-semibold">Week</th>
-              <th className="py-2 px-3 font-semibold text-right">Demand</th>
+              <th className="py-2 px-3 font-semibold text-right">New demand</th>
+              <th className="py-2 px-3 font-semibold text-right">Queued</th>
               <th className="py-2 px-3 font-semibold text-right">Warehouse</th>
               <th className="py-2 px-3 font-semibold text-right">Riders</th>
               <th className="py-2 px-3 font-semibold text-right">From supplier</th>
               <th className="py-2 px-3 font-semibold text-right">Sold</th>
               <th className="py-2 px-3 font-semibold text-right">Left over</th>
-              <th className="py-2 pl-3 font-semibold">Limited by</th>
+              <th className="py-2 pl-3 font-semibold">Still waiting</th>
             </tr>
           </thead>
           <tbody>
@@ -708,15 +720,18 @@ function WeeklyInventoryTable({
                 <tr key={w.week} className="border-b border-slate-100 last:border-0">
                   <td className="py-2 pr-3 font-semibold text-slate-900 whitespace-nowrap">Week {w.week}</td>
                   <td className="py-2 px-3 text-right text-slate-700">{round(w.demand)}</td>
+                  <td className="py-2 px-3 text-right text-slate-500">
+                    {w.backlogIn > 0.5 ? `+${round(w.backlogIn)}` : "—"}
+                  </td>
                   <td className="py-2 px-3 text-right text-slate-700">
                     {w.warehouseCapacity == null ? "—" : round(w.warehouseCapacity)}
                   </td>
                   <td className="py-2 px-3 text-right text-slate-700">{round(w.riderCapacity)}</td>
                   <td className="py-2 px-3 text-right text-slate-700">
                     {round(w.received)}
-                    {w.refusedForSpace > 0.5 && (
+                    {w.pendingSupply > 0.5 && (
                       <span className="block text-[11px] text-amber-600">
-                        {round(w.refusedForSpace)} refused — no space
+                        {round(w.pendingSupply)} still in transit
                       </span>
                     )}
                   </td>
@@ -732,10 +747,10 @@ function WeeklyInventoryTable({
                   <td className="py-2 pl-3">
                     {limiter ? (
                       <span className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-medium ${limiter.tone}`}>
-                        {limiter.label} · {round(w.unmetDemand)} lost
+                        {round(w.backlogOut)} queued · {limiter.label}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-emerald-600">Met in full</span>
+                      <span className="text-[11px] text-emerald-600">All served</span>
                     )}
                   </td>
                 </tr>
@@ -748,12 +763,11 @@ function WeeklyInventoryTable({
               <td className="py-2 px-3 text-right">{round(total((w) => w.demand))}</td>
               <td className="py-2 px-3 text-right text-slate-400">—</td>
               <td className="py-2 px-3 text-right text-slate-400">—</td>
+              <td className="py-2 px-3 text-right text-slate-400">—</td>
               <td className="py-2 px-3 text-right">{round(total((w) => w.received))}</td>
               <td className="py-2 px-3 text-right text-emerald-700">{round(total((w) => w.sold))}</td>
               <td className="py-2 px-3 text-right">{round(closingInventory)}</td>
-              <td className="py-2 pl-3 text-red-600 font-medium">
-                {round(total((w) => w.unmetDemand))} lost
-              </td>
+              <td className="py-2 pl-3 text-amber-700 font-medium">{round(closingBacklog)} carried over</td>
             </tr>
           </tfoot>
         </table>
@@ -762,7 +776,8 @@ function WeeklyInventoryTable({
       <p className="mt-3 text-[11px] text-slate-500">
         Warehouse and Riders are your weekly ceilings — stock you can hold, and units your own fleet
         can deliver. Anything above the rider ceiling still ships, but a third party carries it and
-        charges per order. Stock left over carries into next round.
+        charges per order. Left-over stock, queued customers and stock still in transit all carry
+        into the next round.
       </p>
     </div>
   );

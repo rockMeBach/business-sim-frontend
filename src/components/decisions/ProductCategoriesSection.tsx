@@ -140,16 +140,33 @@ export default function ProductCategoriesSection({
     writeDraft(capacityStorageKey, round, warehouseCapacity);
   }, [warehouseCapacity, capacityStorageKey, round]);
 
-  // Can the fleet actually move what the warehouse can hold? One rider works
-  // hoursPerWeek and delivers itemsPerHour, so the fleet's weekly ceiling is
-  // riders x hours x items. Warehouse capacity above that is unusable — the
-  // units would be stocked and never delivered.
+  // A round is one month; demand figures are monthly, capacity is weekly.
+  // Mirrors SupplierReliabilityConfig.weeksPerRound — used here only to scale
+  // the on-screen estimate, never to score anything.
+  const WEEKS_PER_ROUND = 4;
+
+  // One rider works hoursPerWeek and delivers itemsPerHour, so the fleet's
+  // weekly ceiling is riders x hours x items.
   const riderWeeklyCapacity = riders * riderThroughput.hoursPerWeek * riderThroughput.itemsPerHour;
   const capacityValue = typeof warehouseCapacity === 'number' ? warehouseCapacity : 0;
-  const ridersNeeded = Math.ceil(
-    capacityValue / (riderThroughput.hoursPerWeek * riderThroughput.itemsPerHour)
-  );
-  const shortOfRiders = capacityValue > 0 && capacityValue > riderWeeklyCapacity;
+
+  // Total weekly demand in the categories selected — across EVERY player, so
+  // this is a ceiling nobody reaches, not a forecast. It is the honest bound
+  // to judge the warehouse against: you can never sell more than the market
+  // asks for, however much you can store.
+  const weeklyMarketDemand =
+    categories
+      .filter((cat) => selections[cat._id])
+      .reduce((sum, cat) => sum + (cat.baseMonthlyDemand || 0), 0) / WEEKS_PER_ROUND;
+
+  // What you could sell in a week at best: limited by both the shelves and
+  // the market. Comparing riders to warehouse capacity alone was wrong — a
+  // 5,000-unit warehouse needs no riders at all if only 200 people order.
+  const weeklySellCeiling = Math.min(capacityValue, weeklyMarketDemand);
+  const fleetShortfall = Math.max(0, weeklySellCeiling - riderWeeklyCapacity);
+  const perRiderWeek = riderThroughput.hoursPerWeek * riderThroughput.itemsPerHour;
+  const ridersToCoverCeiling = perRiderWeek > 0 ? Math.ceil(weeklySellCeiling / perRiderWeek) : 0;
+  const oversizedWarehouse = capacityValue > weeklyMarketDemand && weeklyMarketDemand > 0;
 
   const toggleCategory = (categoryId: string) => {
     setSelections((prev) => ({
@@ -239,35 +256,67 @@ export default function ProductCategoriesSection({
           className="w-full max-w-xs px-3 py-2 border border-emerald-200 rounded-lg focus:border-emerald-500 focus:outline-none"
         />
         <span className="text-xs text-slate-500 mt-2 block">
-          Shared across all categories — total units you can move each week.
-          Demand beyond this is wasted.
+          Shared across all categories — the most stock you can hold at any point in a week.
+          Customers you can&apos;t serve stay in the queue and are served later; stock that won&apos;t
+          fit waits with your supplier.
         </span>
 
-        {/* Stocking more than the fleet can deliver is the single easiest way
-            to throw away demand, so the shortfall is stated up front rather
-            than only showing up in the results. */}
-        {capacityValue > 0 && (
-          <div
-            className={`mt-3 rounded-lg border px-3 py-2 text-xs ${
-              shortOfRiders
-                ? 'border-amber-300 bg-amber-50 text-amber-800'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            }`}
-          >
-            <p className="font-semibold">
-              {shortOfRiders ? 'Not enough riders to deliver this capacity' : 'Fleet can deliver this capacity'}
-            </p>
-            <p className="mt-0.5">
-              {riders} rider{riders === 1 ? '' : 's'} x {riderThroughput.hoursPerWeek} hrs x{' '}
-              {riderThroughput.itemsPerHour} items/hr ={' '}
-              <strong>{riderWeeklyCapacity.toLocaleString('en-IN')}</strong> units/week
-              {shortOfRiders && (
-                <>
-                  {' '}— you need <strong>{ridersNeeded}</strong> rider{ridersNeeded === 1 ? '' : 's'} for{' '}
-                  {capacityValue.toLocaleString('en-IN')} units. Hire more in Delivery, or lower the capacity.
-                </>
+        {/* Deliberately NOT a warehouse-vs-riders comparison. You can only
+            sell what people actually order, so a warehouse bigger than the
+            market needs no riders to match it. Everything below is measured
+            against the smaller of the two. */}
+        {capacityValue > 0 && weeklyMarketDemand > 0 && (
+          <div className="mt-3 space-y-2">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              <p>
+                Selected categories have{' '}
+                <strong>{Math.round(weeklyMarketDemand).toLocaleString('en-IN')}</strong> units/week of
+                total market demand — shared between every player, so your own share will be a
+                fraction of it.
+              </p>
+              {oversizedWarehouse && (
+                <p className="mt-1 text-slate-500">
+                  Your warehouse already holds more than the whole market orders in a week. Extra
+                  capacity beyond this point can&apos;t be used.
+                </p>
               )}
-            </p>
+            </div>
+
+            {riders === 0 ? (
+              <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+                You haven&apos;t hired any riders yet — that&apos;s the <strong>Delivery</strong> step.
+                Each rider covers {perRiderWeek.toLocaleString('en-IN')} units a week
+                ({riderThroughput.hoursPerWeek} hrs x {riderThroughput.itemsPerHour} items/hr).
+              </div>
+            ) : (
+              <div
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  fleetShortfall > 0
+                    ? 'border-amber-300 bg-amber-50 text-amber-800'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                }`}
+              >
+                <p className="font-semibold">
+                  {fleetShortfall > 0
+                    ? 'Your own fleet may not cover a full week'
+                    : 'Your own fleet covers anything you could sell'}
+                </p>
+                <p className="mt-0.5">
+                  {riders} rider{riders === 1 ? '' : 's'} x {riderThroughput.hoursPerWeek} hrs x{' '}
+                  {riderThroughput.itemsPerHour} items/hr ={' '}
+                  <strong>{riderWeeklyCapacity.toLocaleString('en-IN')}</strong> units/week, against
+                  at most <strong>{Math.round(weeklySellCeiling).toLocaleString('en-IN')}</strong>{' '}
+                  sellable.
+                  {fleetShortfall > 0 && (
+                    <>
+                      {' '}Orders above your fleet still get delivered — a third party carries them
+                      and charges per order. {ridersToCoverCeiling} rider
+                      {ridersToCoverCeiling === 1 ? '' : 's'} would cover the maximum.
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>
